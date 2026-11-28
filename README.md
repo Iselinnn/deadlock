@@ -19,7 +19,15 @@
 
 ## Установка
 
-### Автоматически
+### Через Deadlock Mod Manager
+
+1. Скачайте файл `pak77_dir.vpk` со страницы [Releases](https://github.com/Iselinnn/deadlock/releases).
+2. В Deadlock Mod Manager нажмите «Add Local Mod» и выберите этот файл.
+3. Включите мод в списке и запустите игру.
+
+Менеджер сам кладёт файл в `game\citadel\addons` и правит `gameinfo.gi`; установщик из архива при этом не нужен.
+
+### Установщиком из архива
 
 1. Скачайте архив `efir-radio-<версия>.zip` со страницы [Releases](https://github.com/Iselinnn/deadlock/releases).
 2. Распакуйте архив целиком в любую папку.
