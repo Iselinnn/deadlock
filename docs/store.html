@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>efir</title>
+<style>
+body { background: #10130d; color: #ffefd7; font: 16px/1.5 sans-serif; margin: 40px; max-width: 640px; }
+a { color: #69e799; }
+</style>
+</head>
+<body>
+<p>Служебная страница мода «Эфир» для Deadlock. Игра открывает её в скрытом окне и хранит здесь,
+в localStorage, громкость, избранные станции и последнюю станцию. На сервер ничего не отправляется.</p>
+<p><a href="https://github.com/Iselinnn/deadlock">github.com/Iselinnn/deadlock</a></p>
+<script>
+(function () {
+  var KEY = 'efir.v1';
+  var MAX = 2800; // заголовок окна длиннее 4096 символов Chromium обрезает
+  var seq = 0;
+  var queue = [];
+  var timer = null;
+
+  function pump() {
+    if (!queue.length) { timer = null; return; }
+    document.title = queue.shift();
+    timer = setTimeout(pump, 60);
+  }
+
+  function push(s) {
+    queue.push(s);
+    if (!timer) { pump(); }
+  }
+
+  // Ответ игре идёт через заголовок страницы: мод слушает событие HTMLTitle.
+  function send(o) {
+    var s, id, total, i;
+    o.n = ++seq;
+    s = JSON.stringify(o);
+    if (s.length <= MAX) { push('EFIRS' + s); return; }
+    id = seq;
+    total = Math.ceil(s.length / MAX);
+    for (i = 0; i < total; i++) {
+      push('EFIRC' + id + ':' + i + ':' + total + ':' + s.substr(i * MAX, MAX));
+    }
+  }
+
+  function dec(s) {
+    var bin, a, i;
+    s = String(s).replace(/-/g, '+').replace(/_/g, '/');
+    while (s.length % 4) { s += '='; }
+    bin = atob(s);
+    a = new Uint8Array(bin.length);
+    for (i = 0; i < bin.length; i++) { a[i] = bin.charCodeAt(i); }
+    return new TextDecoder('utf-8').decode(a);
+  }
+
+  window.S = {
+    get: function () {
+      var v = null;
+      var err = '';
+      try { v = localStorage.getItem(KEY); } catch (e) { err = String(e); }
+      send({ t: 'data', v: v, e: err });
+    },
+    set: function (b) {
+      try {
+        var text = dec(b);
+        JSON.parse(text);
+        localStorage.setItem(KEY, text);
+        send({ t: 'saved' });
+      } catch (e) {
+        send({ t: 'err', e: String(e) });
+      }
+    }
+  };
+
+  window.S.get();
+})();
+</script>
+</body>
+</html>

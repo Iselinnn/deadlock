@@ -1,0 +1,14 @@
+<!-- Эфир: радио для Deadlock. Оригинальный base_hud.xml плюс стиль и скрипт мода. -->
+<root>
+	<styles>
+		<include src="s2r://panorama/styles/base.vcss_c" />
+		<include src="s2r://panorama/styles/citadel_base_styles.vcss_c" />
+		<include src="s2r://panorama/styles/efir.vcss_c" />
+	</styles>
+	<scripts>
+		<include src="s2r://panorama/scripts/efir.vjs_c" />
+	</scripts>
+	<Panel class="WindowRoot" hittest="false" disallowedstyleflags="hover,descendantfocus">
+		<CitadelHud id="Hud" hittest="false" />
+	</Panel>
+</root>

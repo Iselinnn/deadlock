@@ -1,0 +1,894 @@
+/* Эфир: стили пункта «РАДИО» в меню Esc и окна радио.
+   Только те свойства и формы значений, что встречаются в стилях самой игры. */
+
+@keyframes 'EfirEqA'
+{
+	0% { pre-transform-scale2d: 1, 0.3; }
+	50% { pre-transform-scale2d: 1, 1; }
+	100% { pre-transform-scale2d: 1, 0.3; }
+}
+
+@keyframes 'EfirEqB'
+{
+	0% { pre-transform-scale2d: 1, 0.9; }
+	50% { pre-transform-scale2d: 1, 0.25; }
+	100% { pre-transform-scale2d: 1, 0.9; }
+}
+
+@keyframes 'EfirEqC'
+{
+	0% { pre-transform-scale2d: 1, 0.5; }
+	50% { pre-transform-scale2d: 1, 1; }
+	100% { pre-transform-scale2d: 1, 0.5; }
+}
+
+/* ---------- Пункт в меню Esc ---------- */
+
+.EfirEscBtn
+{
+	flow-children: right;
+	overflow: noclip;
+	margin-left: 18px;
+}
+
+.EfirEscBtn.EfirEscAlone
+{
+	margin: 0px 0px 8px 0px;
+}
+
+.EfirEq
+{
+	flow-children: right;
+	width: 24px;
+	height: 20px;
+	vertical-align: center;
+	margin-right: 8px;
+	visibility: collapse;
+}
+
+.EfirEscBtn.EfirOn .EfirEq
+{
+	visibility: visible;
+}
+
+.EfirEqBar
+{
+	width: 5px;
+	height: 20px;
+	margin-right: 3px;
+	vertical-align: bottom;
+	background-color: #69e799;
+	opacity: 0.45;
+	transform-origin: 50% 100%;
+	pre-transform-scale2d: 1, 0.35;
+}
+
+.EfirEscBtn.EfirLive .EfirEqBar
+{
+	opacity: 1;
+	animation-duration: 0.9s;
+	animation-iteration-count: infinite;
+	animation-timing-function: ease-in-out;
+}
+
+.EfirEscBtn.EfirLive .EfirEqA
+{
+	animation-name: EfirEqA;
+}
+
+.EfirEscBtn.EfirLive .EfirEqB
+{
+	animation-name: EfirEqB;
+	animation-delay: 0.2s;
+}
+
+.EfirEscBtn.EfirLive .EfirEqC
+{
+	animation-name: EfirEqC;
+	animation-delay: 0.4s;
+}
+
+#EfirEscStation
+{
+	font-family: Radiance, Noto Sans, sans-serif;
+	font-size: 18px;
+	color: #69e799;
+	height: 32px;
+	padding-top: 6px;
+	margin-left: 10px;
+	max-width: 320px;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	vertical-align: center;
+	visibility: collapse;
+}
+
+.EfirEscBtn.EfirOn #EfirEscStation
+{
+	visibility: visible;
+}
+
+/* ---------- Окно ---------- */
+
+.EfirRoot
+{
+	width: 100%;
+	height: 100%;
+	visibility: collapse;
+	opacity: 0;
+	z-index: 1000;
+	transition-property: opacity;
+	transition-duration: 0.15s;
+	transition-timing-function: ease-in-out;
+}
+
+.EfirRoot.EfirOpen
+{
+	visibility: visible;
+	opacity: 1;
+}
+
+.EfirBackdrop
+{
+	width: 100%;
+	height: 100%;
+	background-color: #000000c8;
+}
+
+.EfirWindow
+{
+	width: 1120px;
+	height: 740px;
+	horizontal-align: center;
+	vertical-align: center;
+	flow-children: down;
+	padding: 18px 22px 18px 22px;
+	background-color: gradient( linear, 0% 0%, 0% 100%, from( #1a2119f8 ), to( #0c100bfa ) );
+	border: 1px solid #4b6a50;
+	border-radius: 6px;
+	box-shadow: 0px 14px 60px #000000;
+}
+
+/* Шапка */
+
+.EfirHeader
+{
+	width: 100%;
+	height: 52px;
+	flow-children: right;
+	margin-bottom: 12px;
+}
+
+.EfirTitle
+{
+	font-family: VALVEPulp, Noto Sans, sans-serif;
+	font-size: 40px;
+	font-weight: bold;
+	letter-spacing: 2px;
+	color: #69e799;
+	vertical-align: center;
+	margin-right: 14px;
+	text-shadow: 0px 0px 12px #69e79966;
+}
+
+.EfirSubtitle
+{
+	font-family: Radiance, Noto Sans, sans-serif;
+	font-size: 17px;
+	color: #ffefd766;
+	vertical-align: center;
+	margin-right: 20px;
+}
+
+.EfirSpacer
+{
+	width: fill-parent-flow( 1.0 );
+	height: 100%;
+}
+
+.EfirSearchBox
+{
+	width: 380px;
+	height: 44px;
+	vertical-align: center;
+	flow-children: right;
+	margin-right: 12px;
+	background-color: #00000066;
+	border: 1px solid #ffefd733;
+	border-radius: 4px;
+	transition-property: border;
+	transition-duration: 0.15s;
+}
+
+.EfirSearchBox:hover
+{
+	border: 1px solid #ffefd766;
+}
+
+.EfirSearchIcon
+{
+	width: 20px;
+	height: 20px;
+	vertical-align: center;
+	margin-left: 10px;
+	margin-right: 6px;
+	background-image: url("s2r://panorama/images/control_icons/24px/search.vsvg");
+	background-size: contain;
+	background-repeat: no-repeat;
+	background-position: center center;
+	wash-color: #ffefd799;
+}
+
+.EfirSearch
+{
+	width: fill-parent-flow( 1.0 );
+	height: 100%;
+	vertical-align: center;
+	padding: 0px 8px 0px 8px;
+	font-family: Noto Sans, Radiance, Arial, sans-serif;
+	font-size: 19px;
+	color: #ffefd7;
+	background-color: transparent;
+	border: 0px solid transparent;
+}
+
+.EfirSearchHint
+{
+	font-family: Radiance, Noto Sans, sans-serif;
+	font-size: 16px;
+	color: #ffefd755;
+	vertical-align: center;
+	margin-right: 10px;
+	white-space: nowrap;
+}
+
+.EfirSearchBox.EfirHasQuery .EfirSearchHint
+{
+	visibility: collapse;
+}
+
+.EfirSearchClear
+{
+	width: 34px;
+	height: 100%;
+	vertical-align: center;
+	visibility: collapse;
+}
+
+.EfirSearchBox.EfirHasQuery .EfirSearchClear
+{
+	visibility: visible;
+}
+
+.EfirSearchClearIcon
+{
+	width: 14px;
+	height: 14px;
+	horizontal-align: center;
+	vertical-align: center;
+	background-image: url("s2r://panorama/images/control_icons/24px/x_close.vsvg");
+	background-size: contain;
+	background-repeat: no-repeat;
+	background-position: center center;
+	wash-color: #ffefd799;
+}
+
+.EfirSearchClear:hover .EfirSearchClearIcon
+{
+	wash-color: #ffefd7;
+}
+
+.EfirClose
+{
+	width: 44px;
+	height: 44px;
+	vertical-align: center;
+	background-color: #00000066;
+	border: 1px solid #ffefd733;
+	border-radius: 4px;
+	transition-property: background-color, border;
+	transition-duration: 0.1s;
+}
+
+.EfirClose:hover
+{
+	background-color: #ffefd722;
+	border: 1px solid #ffefd766;
+}
+
+.EfirCloseIcon
+{
+	width: 18px;
+	height: 18px;
+	horizontal-align: center;
+	vertical-align: center;
+	background-image: url("s2r://panorama/images/control_icons/24px/x_close.vsvg");
+	background-size: contain;
+	background-repeat: no-repeat;
+	background-position: center center;
+	wash-color: #ffefd7;
+}
+
+/* Середина: жанры слева, станции справа */
+
+.EfirBody
+{
+	width: 100%;
+	height: fill-parent-flow( 1.0 );
+	flow-children: right;
+}
+
+.EfirLeft
+{
+	width: 270px;
+	height: 100%;
+	flow-children: down;
+	margin-right: 16px;
+}
+
+.EfirCats
+{
+	width: 100%;
+	height: fill-parent-flow( 1.0 );
+	flow-children: down;
+	overflow: squish scroll;
+}
+
+.EfirCat
+{
+	width: 100%;
+	height: 38px;
+	flow-children: right;
+	padding: 0px 12px 0px 12px;
+	margin-bottom: 2px;
+	border-radius: 4px;
+	background-color: transparent;
+	transition-property: background-color;
+	transition-duration: 0.1s;
+}
+
+.EfirCat:hover
+{
+	background-color: #ffefd714;
+}
+
+.EfirCat.EfirCatOn
+{
+	background-color: #69e79922;
+	border-left: 3px solid #69e799;
+}
+
+.EfirCatName
+{
+	width: fill-parent-flow( 1.0 );
+	font-family: Radiance, Noto Sans, sans-serif;
+	font-size: 19px;
+	color: #ffefd7bb;
+	vertical-align: center;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.EfirCat.EfirCatOn .EfirCatName
+{
+	color: #ffefd7;
+}
+
+.EfirCatCount
+{
+	font-family: Radiance, Noto Sans, sans-serif;
+	font-size: 16px;
+	color: #ffefd755;
+	vertical-align: center;
+	margin-left: 8px;
+}
+
+.EfirCatSep
+{
+	width: 100%;
+	height: 1px;
+	margin: 6px 0px 8px 0px;
+	background-color: #ffefd722;
+}
+
+.EfirAuto
+{
+	width: 100%;
+	height: 40px;
+	flow-children: right;
+	margin-top: 10px;
+	padding: 0px 10px 0px 10px;
+	border-radius: 4px;
+	background-color: #00000044;
+	border: 1px solid #ffefd722;
+}
+
+.EfirAuto:hover
+{
+	background-color: #ffefd714;
+}
+
+.EfirAutoBox
+{
+	width: 18px;
+	height: 18px;
+	vertical-align: center;
+	margin-right: 10px;
+	border: 1px solid #ffefd766;
+	border-radius: 3px;
+	background-color: transparent;
+}
+
+.EfirAuto.EfirAutoOn .EfirAutoBox
+{
+	background-color: #69e799;
+	border: 1px solid #69e799;
+}
+
+.EfirAutoLabel
+{
+	width: fill-parent-flow( 1.0 );
+	font-family: Radiance, Noto Sans, sans-serif;
+	font-size: 15px;
+	color: #ffefd7aa;
+	vertical-align: center;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.EfirRight
+{
+	width: fill-parent-flow( 1.0 );
+	height: 100%;
+	flow-children: down;
+}
+
+.EfirListHead
+{
+	font-family: Radiance, Noto Sans, sans-serif;
+	font-size: 15px;
+	font-weight: bold;
+	letter-spacing: 1px;
+	color: #ffefd766;
+	margin: 4px 0px 8px 12px;
+}
+
+.EfirList
+{
+	width: 100%;
+	height: fill-parent-flow( 1.0 );
+	flow-children: down;
+	overflow: squish scroll;
+}
+
+.EfirRow
+{
+	width: 100%;
+	height: 48px;
+	flow-children: right;
+	margin-bottom: 2px;
+	border-radius: 4px;
+	background-color: #ffefd708;
+	transition-property: background-color;
+	transition-duration: 0.1s;
+}
+
+.EfirRow:hover
+{
+	background-color: #ffefd718;
+}
+
+.EfirRow.EfirRowLast
+{
+	border-left: 3px solid #ffefd744;
+}
+
+.EfirRow.EfirRowOn
+{
+	background-color: #69e7991e;
+	border-left: 3px solid #69e799;
+}
+
+.EfirStar
+{
+	width: 44px;
+	height: 100%;
+}
+
+.EfirStarIcon
+{
+	width: 20px;
+	height: 20px;
+	horizontal-align: center;
+	vertical-align: center;
+	background-image: url("s2r://panorama/images/icons/icon_star_outline.vsvg");
+	background-size: contain;
+	background-repeat: no-repeat;
+	background-position: center center;
+	wash-color: #ffefd744;
+}
+
+.EfirStar:hover .EfirStarIcon
+{
+	wash-color: #ffed79;
+}
+
+.EfirRow.EfirFav .EfirStarIcon
+{
+	background-image: url("s2r://panorama/images/icons/icon_star.vsvg");
+	wash-color: #ffed79;
+}
+
+.EfirRowMain
+{
+	width: fill-parent-flow( 1.0 );
+	height: 100%;
+	flow-children: right;
+	padding: 0px 12px 0px 4px;
+}
+
+.EfirRowName
+{
+	width: fill-parent-flow( 1.0 );
+	font-family: Radiance, Noto Sans, sans-serif;
+	font-size: 20px;
+	color: #ffefd7;
+	vertical-align: center;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.EfirRow.EfirRowOn .EfirRowName
+{
+	color: #a8ffc9;
+}
+
+.EfirRowMeta
+{
+	max-width: 300px;
+	font-family: Radiance, Noto Sans, sans-serif;
+	font-size: 15px;
+	color: #ffefd755;
+	vertical-align: center;
+	margin-left: 12px;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.EfirMore
+{
+	width: 100%;
+	height: 44px;
+	margin-top: 4px;
+	border-radius: 4px;
+	background-color: #ffefd710;
+}
+
+.EfirMore:hover
+{
+	background-color: #ffefd722;
+}
+
+.EfirMoreLabel
+{
+	font-family: Radiance, Noto Sans, sans-serif;
+	font-size: 16px;
+	font-weight: bold;
+	letter-spacing: 1px;
+	color: #ffefd7aa;
+	horizontal-align: center;
+	vertical-align: center;
+}
+
+.EfirEmpty
+{
+	font-family: Radiance, Noto Sans, sans-serif;
+	font-size: 18px;
+	color: #ffefd766;
+	margin: 40px 12px 0px 12px;
+}
+
+/* Подвал: что играет, переключение, громкость */
+
+.EfirFooter
+{
+	width: 100%;
+	height: 78px;
+	flow-children: right;
+	margin-top: 14px;
+	padding: 10px 14px 10px 14px;
+	background-color: #00000066;
+	border: 1px solid #ffefd71e;
+	border-radius: 6px;
+}
+
+.EfirPlay
+{
+	width: 56px;
+	height: 56px;
+	vertical-align: center;
+	margin-right: 14px;
+	border-radius: 50%;
+	background-color: #69e799;
+	transition-property: background-color, brightness;
+	transition-duration: 0.1s;
+}
+
+.EfirPlay:hover
+{
+	brightness: 1.2;
+}
+
+.EfirFooter.EfirOn .EfirPlay
+{
+	background-color: #ffefd7;
+}
+
+.EfirPlayIcon
+{
+	width: 24px;
+	height: 24px;
+	horizontal-align: center;
+	vertical-align: center;
+	margin-left: 4px;
+	background-image: url("s2r://panorama/images/icons/icon_play.vsvg");
+	background-size: contain;
+	background-repeat: no-repeat;
+	background-position: center center;
+	wash-color: #10130d;
+}
+
+.EfirFooter.EfirOn .EfirPlayIcon
+{
+	width: 20px;
+	height: 20px;
+	margin-left: 0px;
+	border-radius: 2px;
+	background-image: none;
+	background-color: #10130d;
+}
+
+.EfirNow
+{
+	width: fill-parent-flow( 1.0 );
+	height: 100%;
+	flow-children: down;
+	vertical-align: center;
+	margin-right: 14px;
+}
+
+.EfirNowName
+{
+	width: 100%;
+	font-family: VALVEPulp, Noto Sans, sans-serif;
+	font-size: 24px;
+	font-weight: bold;
+	color: #ffefd7;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.EfirNowStatus
+{
+	width: 100%;
+	margin-top: 2px;
+	font-family: Radiance, Noto Sans, sans-serif;
+	font-size: 16px;
+	color: #ffefd788;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.EfirFooter.EfirLive .EfirNowStatus
+{
+	color: #69e799;
+}
+
+.EfirFooter.EfirTrouble .EfirNowStatus
+{
+	color: #ee5945;
+}
+
+.EfirNav
+{
+	height: 100%;
+	flow-children: right;
+	vertical-align: center;
+	margin-right: 18px;
+}
+
+.EfirNavBtn
+{
+	width: 40px;
+	height: 40px;
+	vertical-align: center;
+	margin-right: 6px;
+	border-radius: 4px;
+	background-color: #ffefd710;
+	border: 1px solid #ffefd722;
+	transition-property: background-color;
+	transition-duration: 0.1s;
+}
+
+.EfirNavBtn:hover
+{
+	background-color: #ffefd726;
+}
+
+.EfirPrevIcon
+{
+	width: 18px;
+	height: 18px;
+	horizontal-align: center;
+	vertical-align: center;
+	background-image: url("s2r://panorama/images/icons/arrow_west.vsvg");
+	background-size: contain;
+	background-repeat: no-repeat;
+	background-position: center center;
+	wash-color: #ffefd7;
+}
+
+.EfirNextIcon
+{
+	width: 18px;
+	height: 18px;
+	horizontal-align: center;
+	vertical-align: center;
+	background-image: url("s2r://panorama/images/icons/arrow_east.vsvg");
+	background-size: contain;
+	background-repeat: no-repeat;
+	background-position: center center;
+	wash-color: #ffefd7;
+}
+
+.EfirRandom
+{
+	height: 40px;
+	vertical-align: center;
+	padding: 0px 14px 0px 14px;
+	border-radius: 4px;
+	background-color: #ffefd710;
+	border: 1px solid #ffefd722;
+	transition-property: background-color;
+	transition-duration: 0.1s;
+}
+
+.EfirRandom:hover
+{
+	background-color: #ffefd726;
+}
+
+.EfirBtnLabel
+{
+	font-family: Radiance, Noto Sans, sans-serif;
+	font-size: 15px;
+	font-weight: bold;
+	letter-spacing: 1px;
+	color: #ffefd7cc;
+	horizontal-align: center;
+	vertical-align: center;
+}
+
+.EfirVol
+{
+	height: 100%;
+	flow-children: right;
+	vertical-align: center;
+}
+
+.EfirMute
+{
+	width: 40px;
+	height: 40px;
+	vertical-align: center;
+	margin-right: 6px;
+	border-radius: 4px;
+	background-color: #ffefd710;
+	border: 1px solid #ffefd722;
+	transition-property: background-color;
+	transition-duration: 0.1s;
+}
+
+.EfirMute:hover
+{
+	background-color: #ffefd726;
+}
+
+.EfirMuteIcon
+{
+	width: 20px;
+	height: 20px;
+	horizontal-align: center;
+	vertical-align: center;
+	background-image: url("s2r://panorama/images/icons/icon_sound_on.vsvg");
+	background-size: contain;
+	background-repeat: no-repeat;
+	background-position: center center;
+	wash-color: #ffefd7;
+}
+
+.EfirVol.EfirMuted .EfirMuteIcon
+{
+	background-image: url("s2r://panorama/images/icons/icon_sound_off.vsvg");
+	wash-color: #ee5945;
+}
+
+.EfirStep
+{
+	width: 32px;
+	height: 40px;
+	vertical-align: center;
+	border-radius: 4px;
+	background-color: #ffefd710;
+	border: 1px solid #ffefd722;
+	transition-property: background-color;
+	transition-duration: 0.1s;
+}
+
+.EfirStep:hover
+{
+	background-color: #ffefd726;
+}
+
+.EfirStep .EfirBtnLabel
+{
+	font-size: 20px;
+}
+
+.EfirVolTrack
+{
+	width: 200px;
+	height: 16px;
+	vertical-align: center;
+	margin: 0px 10px 0px 10px;
+	flow-children: none;
+	overflow: clip;
+	border-radius: 8px;
+	background-color: #00000099;
+	border: 1px solid #ffefd722;
+}
+
+.EfirVolFill
+{
+	width: 50%;
+	height: 100%;
+	border-radius: 8px;
+	background-color: #69e799;
+	transition-property: width;
+	transition-duration: 0.08s;
+}
+
+.EfirVol.EfirMuted .EfirVolFill
+{
+	background-color: #ee5945;
+}
+
+.EfirVolSlices
+{
+	width: 100%;
+	height: 100%;
+	flow-children: right;
+}
+
+.EfirVolSlice
+{
+	width: fill-parent-flow( 1.0 );
+	height: 100%;
+	background-color: transparent;
+}
+
+.EfirVolSlice:hover
+{
+	background-color: #ffffff33;
+}
+
+.EfirVolLabel
+{
+	width: 52px;
+	font-family: Radiance, Noto Sans, sans-serif;
+	font-size: 16px;
+	font-weight: bold;
+	color: #ffefd7bb;
+	vertical-align: center;
+	text-align: right;
+}
