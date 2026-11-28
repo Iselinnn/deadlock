@@ -120,6 +120,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   fs.mkdirSync(path.dirname(OUT), { recursive: true });
   fs.writeFileSync(OUT, result.vpk);
   fs.writeFileSync(path.join(ROOT, 'dist', 'efir.bundle.js'), result.script);
+  // Та же страница движка на GitHub Pages: запасной вариант, если data:-адрес в игре не отвечает.
+  fs.writeFileSync(path.join(ROOT, 'docs', 'engine.html'), result.engine);
   const names = [...result.compiled.keys()].join(', ');
   console.log(`${path.relative(ROOT, OUT)}: ${result.vpk.length} байт, версия ${result.version}, станций ${result.stations}`);
   console.log(`файлы: ${MARKER}.txt, ${names}`);

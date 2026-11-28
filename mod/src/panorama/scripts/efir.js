@@ -348,10 +348,11 @@
     // Звуковой движок
     // ------------------------------------------------------------------
     var ENGINE_URL = "data:text/html;charset=utf-8," + encodeURIComponent(ENGINE);
+    var ENGINE_HOSTED = "https://iselinnn.github.io/deadlock/engine.html?v=" + encodeURIComponent(VERSION);
     var eng = {
-        panel: null, ready: false, created: 0, lastMsg: 0, tries: 0,
-        sent: "", sentAt: 0,
-        k: "", st: "idle", title: "", err: "", w: 0, caps: null
+        panel: null, ready: false, created: 0, lastMsg: 0, tries: 0, hosted: false,
+        sent: "", sentAt: 0, cmds: 0, msgs: 0, raw: "", fail: "",
+        k: "", st: "idle", title: "", err: "", w: 0, caps: null, http: true
     };
     var playSeq = 0;
     var desiredKey = "";
@@ -361,32 +362,47 @@
         return id + ":" + playSeq + ":" + (Date.now() % 1000000);
     }
 
+    // Страница движка живёт внутри окна (как у Lockify) и показывает своё состояние; до первого
+    // открытия окна она невидимая под корнем HUD. Ответы не обязательны: команды шлём и вслепую.
     function engineCreate() {
         try {
-            var ctx = $.GetContextPanel();
-            if (!ctx) { return; }
+            var parent = valid(ui.screen) ? ui.screen : $.GetContextPanel();
+            if (!parent) { return; }
             if (valid(eng.panel)) {
                 try { eng.panel.DeleteAsync(0); } catch (e) {}
             }
             eng.ready = false;
             eng.sent = "";
+            eng.sentAt = 0;
+            eng.cmds = 0;
+            eng.msgs = 0;
+            eng.raw = "";
+            eng.fail = "";
             eng.k = "";
             eng.st = "idle";
             eng.title = "";
             eng.created = Date.now();
             eng.lastMsg = 0;
-            var p = $.CreatePanel("CitadelHTMLPanel", ctx, "EfirEngine");
-            p.style.width = "32px";
-            p.style.height = "32px";
-            p.style.opacity = "0";
+            var p = $.CreatePanel("CitadelHTMLPanel", parent, "EfirEngine");
+            if (valid(ui.screen)) {
+                p.AddClass("EfirEngine");
+            } else {
+                p.style.width = "32px";
+                p.style.height = "32px";
+                p.style.opacity = "0";
+            }
             p.hittest = false;
-            $.RegisterEventHandler("HTMLTitle", p, function (panel, title) {
-                if (!alive() || p !== eng.panel) { return; }
-                try { onEngineTitle(title); } catch (e) { log("движок: " + e); }
-            });
-            p.SetURL(ENGINE_URL);
             eng.panel = p;
+            p.SetURL(eng.hosted ? ENGINE_HOSTED : ENGINE_URL);
+            $.RegisterEventHandler("HTMLTitle", p, function (x, y) {
+                if (!alive() || p !== eng.panel) { return; }
+                var t = typeof y === "string" ? y : (typeof x === "string" ? x : "");
+                eng.msgs++;
+                eng.raw = t;
+                try { onEngineTitle(t); } catch (e) { log("движок: " + e); }
+            });
         } catch (e2) {
+            eng.fail = String(e2);
             log("движок не создан: " + e2);
         }
     }
@@ -408,11 +424,13 @@
 
     function engineSync(force) {
         if (S.on) { engineEnsure(); }
-        if (!eng.ready || !valid(eng.panel)) { return; }
+        if (!valid(eng.panel)) { return; }
+        if (!eng.ready && Date.now() - eng.created < 1500) { return; }
         var json = JSON.stringify(desired());
         if (!force && json === eng.sent) { return; }
         eng.sent = json;
         eng.sentAt = Date.now();
+        eng.cmds++;
         try {
             eng.panel.SetURL("javascript:E.set('" + b64(json) + "');void(0)");
         } catch (e) {}
@@ -432,8 +450,10 @@
         eng.title = clean(m.t || "");
         eng.err = String(m.e || "");
         eng.w = m.w | 0;
-        if (typeof m.c === "string" && m.c !== eng.caps) {
-            eng.caps = m.c;
+        var http = m.x === undefined ? true : !!m.x;
+        if ((typeof m.c === "string" && m.c !== eng.caps) || http !== eng.http) {
+            eng.caps = typeof m.c === "string" ? m.c : eng.caps;
+            eng.http = http;
             applyCaps();
         }
         var want = desired();
@@ -455,27 +475,36 @@
             var ok = false;
             for (var j = 0; j < st.streams.length; j++) {
                 var c = st.streams[j].c;
-                if (!c || caps.indexOf(c) >= 0) { ok = true; break; }
+                var secure = /^https:/i.test(st.streams[j].u) || /^https:/i.test(st.streams[j].h || "");
+                if ((!c || caps.indexOf(c) >= 0) && (eng.http || secure)) { ok = true; break; }
             }
             if (st.ok !== ok) { st.ok = ok; dirty = true; }
         }
         if (dirty) { refreshAll(); }
     }
 
+    // Если страница из data:-адреса молчит 25 с, пробуем ту же страницу с GitHub Pages (там нет
+    // http-потоков), потом возвращаемся к data: и дальше работаем вслепую, повторяя команду.
     function watch() {
         if (S.on || valid(eng.panel)) {
             var now = Date.now();
             if (!valid(eng.panel)) {
                 engineCreate();
             } else if (!eng.ready) {
-                if (now - eng.created > Math.min(60000, 15000 * (eng.tries + 1))) {
+                if (now - eng.created > 25000 && eng.tries < 2) {
                     eng.tries++;
+                    eng.hosted = eng.tries === 1;
                     engineCreate();
+                } else {
+                    engineSync(false);
                 }
-            } else if (now - eng.lastMsg > 15000) {
+            } else if (now - eng.lastMsg > 30000) {
                 engineCreate();
             } else {
                 engineSync(false);
+            }
+            if (valid(eng.panel) && S.on && eng.sentAt > 0 && eng.k !== desiredKey && now - eng.sentAt > 4000) {
+                engineSync(true);
             }
         }
         later(2.0, watch);
@@ -823,7 +852,11 @@
     function statusText() {
         if (!BY_ID[S.last]) { return "Выберите станцию из списка"; }
         if (!S.on) { return "Остановлено"; }
-        if (!eng.ready) { return "Запуск..."; }
+        if (!eng.ready) {
+            if (!valid(eng.panel)) { return eng.fail ? "Звуковой движок не создан" : "Запуск..."; }
+            if (!eng.cmds) { return "Запуск..."; }
+            return "Движок не отвечает, команда отправлена " + Math.round((Date.now() - eng.sentAt) / 1000) + " с назад";
+        }
         if (eng.k !== desiredKey) { return "Подключение..."; }
         if (eng.st === "playing") { return eng.title || "В эфире"; }
         if (eng.st === "buffering") { return "Буферизация..."; }
@@ -838,6 +871,20 @@
         return S.on && eng.ready && eng.k === desiredKey && eng.st === "playing";
     }
 
+    // Строка для отчёта об ошибке: что с движком, сколько команд ушло и ответов пришло.
+    function diagText() {
+        var s = "движок: ";
+        if (valid(eng.panel)) {
+            s += (eng.hosted ? "https" : "data") + ", " + Math.round((Date.now() - eng.created) / 1000) + " с";
+        } else {
+            s += "нет";
+        }
+        if (eng.fail) { s += ", ошибка " + eng.fail; }
+        s += "; команд " + eng.cmds + ", ответов " + eng.msgs;
+        if (eng.raw) { s += "; последний " + eng.raw.slice(0, 80); }
+        return s + "; v" + VERSION;
+    }
+
     function refreshNow() {
         var st = BY_ID[S.last];
         var live = isLive();
@@ -849,6 +896,7 @@
         if (!valid(ui.root)) { return; }
         text(ui.nowName, st ? st.name : "Эфир");
         text(ui.nowStatus, statusText());
+        text(ui.diag, diagText());
         cls(ui.foot, "EfirOn", S.on && !!st);
         cls(ui.foot, "EfirLive", live);
         cls(ui.foot, "EfirTrouble", S.on && eng.st === "retry");
@@ -960,9 +1008,14 @@
         mk("Panel", auto, "", "EfirAutoBox");
         var autoLabel = mk("Label", auto, "", "EfirAutoLabel");
         on(auto, "onactivate", toggleAuto);
+        var diag = mk("Label", left, "", "EfirDiag");
         var right = mk("Panel", body, "", "EfirRight");
         var listHead = mk("Label", right, "", "EfirListHead");
         var list = mk("Panel", right, "EfirList", "EfirList");
+
+        // Экран движка: страница сама пишет своё состояние, это видно при разборе проблем
+        var screen = mk("Panel", win, "", "EfirScreen");
+        screen.hittest = false;
 
         // Подвал
         var foot = mk("Panel", win, "", "EfirFooter");
@@ -997,6 +1050,8 @@
         ui.cats = catsPanel;
         ui.auto = auto;
         ui.autoLabel = autoLabel;
+        ui.diag = diag;
+        ui.screen = screen;
         ui.head = listHead;
         ui.list = list;
         ui.foot = foot;

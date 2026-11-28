@@ -71,7 +71,7 @@ test('efir.js в мок-Panorama: кнопка, окно, движок, поис
   assert.ok(store, 'панель хранилища не создана');
   assert.match(store.urls[0], /^https:\/\/iselinnn\.github\.io\/deadlock\/store\.html\?v=/);
   assert.equal(store.style.visibility, 'collapse');
-  assert.ok(!P.hud.FindChild('EfirEngine'), 'движок создан раньше времени');
+  assert.ok(!P.hud.FindChildTraverse('EfirEngine'), 'движок создан раньше времени');
 
   // Открытие окна
   P.esc.AddClass('ShowEscapeMenu');
@@ -92,8 +92,10 @@ test('efir.js в мок-Panorama: кнопка, окно, движок, поис
   assert.equal(win.byClass('EfirVolFill')[0].style.width, '50%');
 
   // Движок создаётся при открытии и получает состояние после первого ответа
-  const eng = P.hud.FindChild('EfirEngine');
+  const eng = P.hud.FindChildTraverse('EfirEngine');
   assert.ok(eng, 'движок не создан при открытии окна');
+  assert.ok(eng.parent.BHasClass('EfirScreen'), 'движок не внутри экрана окна');
+  assert.ok(win.byClass('EfirDiag')[0].text.startsWith('движок: data'));
   assert.ok(eng.urls[0].startsWith('data:text/html;charset=utf-8,'));
   const page = decodeURIComponent(eng.urls[0].slice('data:text/html;charset=utf-8,'.length));
   assert.ok(page.includes('window.E') && page.includes('<audio'));

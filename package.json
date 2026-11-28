@@ -1,6 +1,6 @@
 {
   "name": "efir-deadlock-radio",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Эфир: мод для Deadlock с русскими радиостанциями в меню Esc",
   "license": "MIT",

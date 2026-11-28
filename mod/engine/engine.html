@@ -4,9 +4,13 @@
 <meta charset="utf-8">
 <meta name="referrer" content="no-referrer">
 <title>efir</title>
+<style>
+body { margin: 0; padding: 4px 8px; background: #0b0e0a; color: #7f8f80; font: 12px/16px monospace; white-space: nowrap; overflow: hidden; }
+</style>
 </head>
 <body>
 <audio id="a" preload="none"></audio>
+<div id="d">efir: загрузка</div>
 <script>
 /*
  * Эфир: звуковой движок. Страница живёт в скрытой CitadelHTMLPanel (встроенный в игру Chromium).
@@ -40,6 +44,21 @@
   var titleCtl = null;
   var dirty = false;
   var lastSent = 0;
+  var d = document.getElementById('d');
+  // Со страницы на https нельзя играть http-потоки (смешанное содержимое), с data: можно.
+  var HTTP = String(location.protocol) !== 'https:';
+
+  function usable(s) {
+    return !!s && !!s.u && can(s.c) && (HTTP || /^https:/i.test(s.u) || /^https:/i.test(s.h || ''));
+  }
+
+  function show() {
+    try {
+      d.textContent = 'efir ' + st + (err ? ' [' + err + ']' : '') + ' | ' + (want.k || '-') +
+        (title ? ' | ' + title : '') + ' | caps ' + caps() + (HTTP ? '' : ' (без http)') +
+        ' | ' + String(navigator.userAgent).replace(/^.*(Chrome\/\S+).*$/, '$1');
+    } catch (e) {}
+  }
 
   var MIME = {
     m: 'audio/mpeg',
@@ -71,9 +90,10 @@
     try {
       document.title = 'EFIR' + JSON.stringify({
         n: seq, k: want.k, s: st, i: idx, h: useHttp ? 1 : 0,
-        t: title, e: err, w: left, c: caps()
+        t: title, e: err, w: left, c: caps(), x: HTTP ? 1 : 0
       });
     } catch (e) {}
+    show();
   }
 
   function post() {
@@ -124,7 +144,7 @@
   function nextPlayable(from) {
     var i;
     for (i = from; i < want.u.length; i++) {
-      if (can(want.u[i].c)) { return i; }
+      if (usable(want.u[i])) { return i; }
     }
     return -1;
   }
@@ -181,7 +201,7 @@
       start(idx, useHttp, true);
       return;
     }
-    if (s && s.h && !useHttp && s.h !== s.u) {
+    if (s && s.h && !useHttp && s.h !== s.u && (HTTP || /^https:/i.test(s.h))) {
       start(idx, true, false);
       return;
     }
