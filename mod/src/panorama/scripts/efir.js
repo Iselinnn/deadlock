@@ -347,13 +347,39 @@
     // ------------------------------------------------------------------
     // Звуковой движок
     // ------------------------------------------------------------------
+    var BOOT = "__EFIR_BOOT__";
     var ENGINE_URL = "data:text/html;charset=utf-8," + encodeURIComponent(ENGINE);
+    var BOOT_URL = "data:text/html;charset=utf-8," + encodeURIComponent(BOOT);
     var ENGINE_HOSTED = "https://iselinnn.github.io/deadlock/engine.html?v=" + encodeURIComponent(VERSION);
+    var PROBE_URL = "https://store.steampowered.com/app/1422450/";
+    // Способы загрузить страницу движка, по очереди, пока один не ответит: маленькая data:-страница,
+    // которая подтягивает скрипт с GitHub Pages; та же страница целиком на Pages; полная data:-страница;
+    // адрес атрибутом при создании; проба со страницей Steam (только чтобы понять, грузится ли хоть что-то).
+    var MODES = ["boot", "https", "data", "attr", "steam"];
+    var PROBE_MS = 9000;
     var eng = {
-        panel: null, ready: false, created: 0, lastMsg: 0, tries: 0, hosted: false,
+        panel: null, ready: false, created: 0, lastMsg: 0, tries: 0, mode: 0, log: [], seen: {},
         sent: "", sentAt: 0, cmds: 0, msgs: 0, raw: "", fail: "",
         k: "", st: "idle", title: "", err: "", w: 0, caps: null, http: true
     };
+
+    function modeName() {
+        return MODES[eng.mode % MODES.length];
+    }
+
+    function modeUrl(mode) {
+        if (mode === "boot") { return BOOT_URL; }
+        if (mode === "data") { return ENGINE_URL; }
+        if (mode === "steam") { return PROBE_URL; }
+        return ENGINE_HOSTED;
+    }
+
+    function seenText() {
+        var a = [];
+        var k;
+        for (k in eng.seen) { a.push(k + "×" + eng.seen[k]); }
+        return a.length ? a.join(", ") : "ответов нет";
+    }
     var playSeq = 0;
     var desiredKey = "";
 
@@ -371,6 +397,8 @@
             if (valid(eng.panel)) {
                 try { eng.panel.DeleteAsync(0); } catch (e) {}
             }
+            var mode = modeName();
+            var url = modeUrl(mode);
             eng.ready = false;
             eng.sent = "";
             eng.sentAt = 0;
@@ -378,12 +406,17 @@
             eng.msgs = 0;
             eng.raw = "";
             eng.fail = "";
+            eng.seen = {};
             eng.k = "";
             eng.st = "idle";
             eng.title = "";
             eng.created = Date.now();
             eng.lastMsg = 0;
-            var p = $.CreatePanel("CitadelHTMLPanel", parent, "EfirEngine");
+            var p = null;
+            if (mode === "attr") {
+                try { p = $.CreatePanel("CitadelHTMLPanel", parent, "EfirEngine", { url: url }); } catch (e1) { p = null; }
+            }
+            if (!p) { p = $.CreatePanel("CitadelHTMLPanel", parent, "EfirEngine"); }
             if (valid(ui.screen)) {
                 p.AddClass("EfirEngine");
             } else {
@@ -393,17 +426,26 @@
             }
             p.hittest = false;
             eng.panel = p;
-            p.SetURL(eng.hosted ? ENGINE_HOSTED : ENGINE_URL);
             $.RegisterEventHandler("HTMLTitle", p, function (x, y) {
                 if (!alive() || p !== eng.panel) { return; }
                 var t = typeof y === "string" ? y : (typeof x === "string" ? x : "");
+                var key = t.slice(0, 20);
                 eng.msgs++;
                 eng.raw = t;
+                eng.seen[key] = (eng.seen[key] || 0) + 1;
                 try { onEngineTitle(t); } catch (e) { log("движок: " + e); }
+                refreshNow();
             });
-        } catch (e2) {
-            eng.fail = String(e2);
-            log("движок не создан: " + e2);
+            // Адрес задаём не сразу: панели нужен кадр, чтобы завести встроенный браузер.
+            if (mode !== "attr") {
+                later(0.5, function () {
+                    if (p !== eng.panel || !valid(p)) { return; }
+                    try { p.SetURL(url); } catch (e2) { eng.fail = String(e2); }
+                });
+            }
+        } catch (e3) {
+            eng.fail = String(e3);
+            log("движок не создан: " + e3);
         }
     }
 
@@ -424,8 +466,8 @@
 
     function engineSync(force) {
         if (S.on) { engineEnsure(); }
-        if (!valid(eng.panel)) { return; }
-        if (!eng.ready && Date.now() - eng.created < 1500) { return; }
+        // Команды только после ответа страницы: javascript:-адрес до загрузки сбивает саму загрузку.
+        if (!valid(eng.panel) || !eng.ready) { return; }
         var json = JSON.stringify(desired());
         if (!force && json === eng.sent) { return; }
         eng.sent = json;
@@ -491,20 +533,20 @@
             if (!valid(eng.panel)) {
                 engineCreate();
             } else if (!eng.ready) {
-                if (now - eng.created > 25000 && eng.tries < 2) {
+                if (now - eng.created > PROBE_MS && eng.tries < MODES.length * 2) {
+                    eng.log.push(modeName() + " " + Math.round((now - eng.created) / 1000) + " с: " + seenText());
+                    if (eng.log.length > 6) { eng.log.shift(); }
                     eng.tries++;
-                    eng.hosted = eng.tries === 1;
+                    eng.mode++;
                     engineCreate();
-                } else {
-                    engineSync(false);
                 }
             } else if (now - eng.lastMsg > 30000) {
                 engineCreate();
             } else {
                 engineSync(false);
-            }
-            if (valid(eng.panel) && S.on && eng.sentAt > 0 && eng.k !== desiredKey && now - eng.sentAt > 4000) {
-                engineSync(true);
+                if (S.on && eng.sentAt > 0 && eng.k !== desiredKey && now - eng.sentAt > 4000) {
+                    engineSync(true);
+                }
             }
         }
         later(2.0, watch);
@@ -854,8 +896,8 @@
         if (!S.on) { return "Остановлено"; }
         if (!eng.ready) {
             if (!valid(eng.panel)) { return eng.fail ? "Звуковой движок не создан" : "Запуск..."; }
-            if (!eng.cmds) { return "Запуск..."; }
-            return "Движок не отвечает, команда отправлена " + Math.round((Date.now() - eng.sentAt) / 1000) + " с назад";
+            if (eng.tries >= MODES.length * 2) { return "Страница движка не загружается ни одним способом"; }
+            return "Запуск движка, способ " + modeName() + ", " + Math.round((Date.now() - eng.created) / 1000) + " с";
         }
         if (eng.k !== desiredKey) { return "Подключение..."; }
         if (eng.st === "playing") { return eng.title || "В эфире"; }
@@ -875,13 +917,13 @@
     function diagText() {
         var s = "движок: ";
         if (valid(eng.panel)) {
-            s += (eng.hosted ? "https" : "data") + ", " + Math.round((Date.now() - eng.created) / 1000) + " с";
+            s += modeName() + " " + Math.round((Date.now() - eng.created) / 1000) + " с, " + seenText();
         } else {
             s += "нет";
         }
         if (eng.fail) { s += ", ошибка " + eng.fail; }
-        s += "; команд " + eng.cmds + ", ответов " + eng.msgs;
-        if (eng.raw) { s += "; последний " + eng.raw.slice(0, 80); }
+        s += "; команд " + eng.cmds;
+        if (eng.log.length) { s += "; раньше: " + eng.log.join(" | "); }
         return s + "; v" + VERSION;
     }
 

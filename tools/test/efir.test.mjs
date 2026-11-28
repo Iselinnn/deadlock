@@ -95,10 +95,15 @@ test('efir.js в мок-Panorama: кнопка, окно, движок, поис
   const eng = P.hud.FindChildTraverse('EfirEngine');
   assert.ok(eng, 'движок не создан при открытии окна');
   assert.ok(eng.parent.BHasClass('EfirScreen'), 'движок не внутри экрана окна');
-  assert.ok(win.byClass('EfirDiag')[0].text.startsWith('движок: data'));
+  assert.ok(win.byClass('EfirDiag')[0].text.startsWith('движок: boot'), win.byClass('EfirDiag')[0].text);
+  assert.equal(eng.urls.length, 0, 'адрес задан до первого кадра');
+  P.advance(0.6);
   assert.ok(eng.urls[0].startsWith('data:text/html;charset=utf-8,'));
   const page = decodeURIComponent(eng.urls[0].slice('data:text/html;charset=utf-8,'.length));
-  assert.ok(page.includes('window.E') && page.includes('<audio'));
+  assert.ok(page.includes('<audio') && page.includes('https://iselinnn.github.io/deadlock/engine.js?v='));
+  assert.ok(page.length < 1200, `загрузочная страница слишком большая: ${page.length}`);
+  P.title(eng, 'about:blank');
+  assert.ok(win.byClass('EfirDiag')[0].text.includes('about:blank×1'));
   P.title(eng, 'EFIR' + JSON.stringify({ n: 1, k: '', s: 'idle', c: 'ma' }));
   assert.equal(lastCommand(eng, 'E').p, false);
 
@@ -206,7 +211,7 @@ test('VPK: маркер в начале, имена файлов, ссылки �
   assert.ok(layout.includes(Buffer.from('panorama/scripts/efir.vjs')), 'layout не ссылается на efir.vjs');
   const script = Buffer.from(files.find((f) => f.path === 'panorama/scripts/efir.vjs_c').data);
   assert.ok(script.includes(Buffer.from('"use strict"')));
-  for (const key of ['"__EFIR_CATALOG__"', '"__EFIR_ENGINE__"', '"__EFIR_VERSION__"']) {
+  for (const key of ['"__EFIR_CATALOG__"', '"__EFIR_ENGINE__"', '"__EFIR_BOOT__"', '"__EFIR_VERSION__"']) {
     assert.ok(!script.includes(Buffer.from(key)), `заглушка ${key} не подставлена`);
   }
 });

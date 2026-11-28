@@ -71,10 +71,27 @@ export function jsString(text) {
   return JSON.stringify(text).replace(separators, (c) => `\\u${c.charCodeAt(0).toString(16)}`);
 }
 
+/** Скрипт движка без обёртки HTML: его отдаёт GitHub Pages как engine.js. */
+export function engineScript(engineHtml) {
+  const m = /<script>([\s\S]*?)<\/script>/.exec(engineHtml);
+  if (!m) throw new Error('в engine.html нет <script>');
+  return m[1].trim() + '\n';
+}
+
+/** Маленькая data:-страница: те же элементы, что в engine.html, а скрипт подтягивается с Pages. */
+export function bootHtml(engineHtml, version) {
+  const style = /<style>([\s\S]*?)<\/style>/.exec(engineHtml);
+  return '<!doctype html><html><head><meta charset="utf-8"><meta name="referrer" content="no-referrer"><title>efir</title>' +
+    (style ? `<style>${style[1]}</style>` : '') +
+    '</head><body><audio id="a" preload="none"></audio><div id="d">efir: загрузка скрипта</div>' +
+    `<script src="https://iselinnn.github.io/deadlock/engine.js?v=${encodeURIComponent(version)}"></script></body></html>`;
+}
+
 export function bundleScript(source, { catalogText, engineHtml, version }) {
   const subs = {
     '"__EFIR_CATALOG__"': jsString(catalogText),
     '"__EFIR_ENGINE__"': jsString(engineHtml),
+    '"__EFIR_BOOT__"': jsString(bootHtml(engineHtml, version)),
     '"__EFIR_VERSION__"': jsString(version),
   };
   let out = source;
@@ -122,6 +139,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   fs.writeFileSync(path.join(ROOT, 'dist', 'efir.bundle.js'), result.script);
   // Та же страница движка на GitHub Pages: запасной вариант, если data:-адрес в игре не отвечает.
   fs.writeFileSync(path.join(ROOT, 'docs', 'engine.html'), result.engine);
+  fs.writeFileSync(path.join(ROOT, 'docs', 'engine.js'), engineScript(result.engine));
   const names = [...result.compiled.keys()].join(', ');
   console.log(`${path.relative(ROOT, OUT)}: ${result.vpk.length} байт, версия ${result.version}, станций ${result.stations}`);
   console.log(`файлы: ${MARKER}.txt, ${names}`);
