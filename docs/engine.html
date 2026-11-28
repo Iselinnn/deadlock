@@ -3,23 +3,40 @@
 <head>
 <meta charset="utf-8">
 <meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
 <title>efir</title>
 <style>
-body { margin: 0; padding: 4px 8px; background: #0b0e0a; color: #7f8f80; font: 12px/16px monospace; white-space: nowrap; overflow: hidden; }
+/* В игре страница видна как полоса во всю ширину окна радио. Размер панели там не меняется,
+поэтому всё задано в долях её высоты: две строки текста, а если нужен клик, кнопка поверх них. */
+html, body { height: 100%; }
+body { margin: 0; background: #0b0e0a; color: #8a9a8b; font: 20vh/50vh monospace; overflow: hidden; cursor: pointer; user-select: none; }
+#d, #h { height: 50vh; padding: 0 12vh; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#h { color: #5d6b5e; }
+#b { display: none; position: fixed; left: 0; top: 0; right: 0; bottom: 0; background: #1c6b3c; color: #ffefd7; font: bold 40vh/100vh Arial, sans-serif; text-align: center; white-space: nowrap; overflow: hidden; }
+#b:hover { background: #238a4c; }
+body.ask #b { display: block; }
 </style>
 </head>
 <body>
 <audio id="a" preload="none"></audio>
 <div id="d">efir: загрузка</div>
+<div id="h">Нет звука? Кликните по этой полосе: страница попробует включить станцию ещё раз.</div>
+<div id="b">&#9654;&nbsp; ВКЛЮЧИТЬ ЗВУК: нажмите сюда</div>
 <script>
 /*
-* Эфир: звуковой движок. Страница живёт в скрытой CitadelHTMLPanel (встроенный в игру Chromium).
-* Команды приходят из Panorama как javascript:-адреса (E.set), ответы уходят через document.title.
-* Каждое сообщение — полный снимок состояния, поэтому потеря отдельного сообщения ничего не ломает.
+* Эфир: звуковой движок. Страница лежит на GitHub Pages и живёт в CitadelHTMLPanel (встроенный в игру
+* Chromium). С обновления Deadlock 1 октября 2026 года игра открывает только https-адреса, поэтому
+* команды приходят в хеше адреса: "#<номер>.<base64url JSON>" (то же в параметре c= при загрузке).
+* Ответы уходят через document.title: каждый ответ — полный снимок состояния с номером последней
+* принятой команды, поэтому потеря отдельного ответа ничего не ломает.
+* Без настоящего клика по странице Chromium может не дать включить звук: тогда страница показывает
+* кнопку на всю полоску и сообщает игре, что нужен клик (поле g).
 */
 (function () {
 'use strict';
+var PAGE = '0.1.3-5b777f';
 var a = document.getElementById('a');
+var d = document.getElementById('d');
 var want = { k: '', u: [], v: 0.5, m: false, p: false };
 var st = 'idle';
 var idx = -1;
@@ -43,17 +60,20 @@ var tFade = 0;
 var titleCtl = null;
 var dirty = false;
 var lastSent = 0;
-var d = document.getElementById('d');
+var lastLeft = 0;
+var applied = 0;
+var via = '';
+var lastHash = null;
+var boot = Math.floor(Math.random() * 1679616).toString(36);
+var gate = 2;
+var clicks = 0;
+var pauses = 0;
+var lastResume = 0;
+var lastKick = 0;
+var playErr = '';
 var HTTP = String(location.protocol) !== 'https:';
 function usable(s) {
 return !!s && !!s.u && can(s.c) && (HTTP || /^https:/i.test(s.u) || /^https:/i.test(s.h || ''));
-}
-function show() {
-try {
-d.textContent = 'efir ' + st + (err ? ' [' + err + ']' : '') + ' | ' + (want.k || '-') +
-(title ? ' | ' + title : '') + ' | caps ' + caps() + (HTTP ? '' : ' (без http)') +
-' | ' + String(navigator.userAgent).replace(/^.*(Chrome\/\S+).*$/, '$1');
-} catch (e) {}
 }
 var MIME = {
 m: 'audio/mpeg',
@@ -74,16 +94,51 @@ var k;
 for (k in MIME) { if (can(k)) { s += k; } }
 return s;
 }
+function note() {
+var s = '';
+try {
+var cr = /Chrome\/(\d+)/.exec(String(navigator.userAgent));
+var act = navigator.userActivation;
+s = 'cr' + (cr ? cr[1] : '?') +
+' act' + (act ? (act.hasBeenActive ? 1 : 0) : '?') +
+' ' + String(document.visibilityState || '?').slice(0, 3) +
+' net' + a.networkState + a.readyState;
+if (clicks) { s += ' клик' + clicks; }
+if (pauses) { s += ' пауз' + pauses; }
+if (a._steam_background_paused) { s += ' фон'; }
+if (playErr) { s += ' ' + playErr; }
+if (a.error) { s += ' код' + a.error.code; }
+} catch (e) {}
+return s;
+}
+function show() {
+try {
+document.body.className = gate === 1 ? 'ask' : '';
+d.textContent = 'efir ' + PAGE + ' | ' + st + (err ? ' [' + err + ']' : '') + ' | ' + (want.k || '-') +
+(title ? ' | ' + title : '') + ' | команда ' + applied + via + ' | ' + caps() + (HTTP ? '' : ' без http') +
+' | ' + note();
+} catch (e) {}
+}
+function left() {
+return st === 'retry' ? Math.max(0, Math.round((retryAt - Date.now()) / 1000)) : 0;
+}
+function ascii(s) {
+return s.replace(/[^\x20-\x7e]/g, function (ch) {
+return '\\u' + ('0000' + ch.charCodeAt(0).toString(16)).slice(-4);
+});
+}
 function send() {
 dirty = false;
 lastSent = Date.now();
+lastLeft = left();
 seq++;
-var left = st === 'retry' ? Math.max(0, Math.round((retryAt - lastSent) / 1000)) : 0;
 try {
-document.title = 'EFIR' + JSON.stringify({
-n: seq, k: want.k, s: st, i: idx, h: useHttp ? 1 : 0,
-t: title, e: err, w: left, c: caps(), x: HTTP ? 1 : 0
-});
+document.title = 'EFIR' + ascii(JSON.stringify({
+n: seq, a: applied, b: boot, q: via, g: gate, cl: clicks,
+k: want.k, s: st, i: idx, h: useHttp ? 1 : 0,
+t: title, e: err, w: lastLeft, c: caps(), x: HTTP ? 1 : 0,
+d: note(), pv: PAGE
+}));
 } catch (e) {}
 show();
 }
@@ -91,7 +146,7 @@ function post() {
 if (Date.now() - lastSent > 100) { send(); } else { dirty = true; }
 }
 setInterval(function () {
-if (dirty || Date.now() - lastSent > 4000 || st === 'retry') { send(); }
+if (dirty || Date.now() - lastSent > 2000 || (st === 'retry' && left() !== lastLeft)) { send(); }
 }, 250);
 function setVol() {
 var v = Math.max(0, Math.min(1, want.v));
@@ -158,13 +213,19 @@ fade = 1;
 setVol();
 var p = a.play();
 if (p && p.then) {
-p.then(null, function (e) {
+p.then(function () {
+if (g === gen) { playErr = ''; }
+}, function (e) {
 if (g !== gen) { return; }
-if (e && e.name === 'AbortError') { return; }
-fail(e && e.name === 'NotAllowedError' ? 'autoplay' : (e && e.name === 'NotSupportedError' ? 'format' : 'play'));
+var name = e && e.name ? String(e.name) : 'Error';
+if (name === 'AbortError') { return; }
+playErr = name;
+if (name === 'NotAllowedError') { lock(); return; }
+fail(name === 'NotSupportedError' ? 'format' : 'play');
 });
 }
 } catch (e3) {
+playErr = 'throw';
 fail('play');
 return;
 }
@@ -215,6 +276,7 @@ var first = st === 'connecting';
 st = 'playing';
 err = '';
 fails = 0;
+gate = 0;
 if (first) {
 played = true;
 playSince = Date.now();
@@ -229,11 +291,24 @@ if (want.p && st === 'playing') { st = 'buffering'; post(); }
 });
 a.addEventListener('error', function () {
 if (!a.error || !want.p) { return; }
-if (st === 'idle' || st === 'retry') { return; }
+if (st === 'idle' || st === 'retry' || st === 'locked') { return; }
 fail(a.error.code === 4 ? 'format' : 'network');
 });
 a.addEventListener('ended', function () {
-if (want.p && st !== 'idle' && st !== 'retry') { fail('ended'); }
+if (want.p && st !== 'idle' && st !== 'retry' && st !== 'locked') { fail('ended'); }
+});
+a.addEventListener('pause', function () {
+if (!want.p || (st !== 'playing' && st !== 'buffering')) { return; }
+pauses++;
+dirty = true;
+var g = gen;
+var now = Date.now();
+if (now - lastResume < 2000) { return; }
+lastResume = now;
+setTimeout(function () {
+if (g !== gen || !want.p || !a.paused) { return; }
+try { var p = a.play(); if (p && p.then) { p.then(null, function () {}); } } catch (e) {}
+}, 50);
 });
 setInterval(function () {
 if (!want.p || (st !== 'playing' && st !== 'buffering')) { return; }
@@ -252,6 +327,84 @@ if (a.paused) {
 try { var p = a.play(); if (p && p.then) { p.then(null, function () {}); } } catch (e) {}
 }
 }, 1000);
+/* ---------- звук без клика запрещён ---------- */
+function lock() {
+gen++;
+clearTimers();
+stopTitle();
+silence();
+gate = 1;
+st = 'locked';
+err = 'autoplay';
+idx = -1;
+title = '';
+post();
+}
+function gesture(e) {
+var t = e && e.type;
+var real = t === 'mousedown' || t === 'keydown' || t === 'touchend';
+if (real) { clicks++; dirty = true; }
+var act = navigator.userActivation;
+if (act && !act.hasBeenActive) { return; }
+if (gate === 1 || st === 'locked') {
+gate = 0;
+if (want.p) {
+fails = 0;
+lastKick = Date.now();
+start(firstPlayable(), false, false);
+} else {
+if (st === 'locked') { st = 'idle'; err = ''; }
+send();
+}
+return;
+}
+if (gate === 2 && act) { gate = 0; dirty = true; }
+if (real && want.p && st !== 'playing' && Date.now() - lastKick > 1500) {
+lastKick = Date.now();
+fails = 0;
+start(firstPlayable(), false, false);
+}
+}
+['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click', 'keydown', 'keyup', 'touchend'].forEach(function (n) {
+document.addEventListener(n, gesture, true);
+});
+function silentUrl() {
+var n = 800;
+var b = new Uint8Array(44 + n);
+var v = new DataView(b.buffer);
+var i;
+var w = function (o, s) { for (i = 0; i < s.length; i++) { b[o + i] = s.charCodeAt(i); } };
+w(0, 'RIFF');
+v.setUint32(4, 36 + n, true);
+w(8, 'WAVEfmt ');
+v.setUint32(16, 16, true);
+v.setUint16(20, 1, true);
+v.setUint16(22, 1, true);
+v.setUint32(24, 8000, true);
+v.setUint32(28, 8000, true);
+v.setUint16(32, 1, true);
+v.setUint16(34, 8, true);
+w(36, 'data');
+v.setUint32(40, n, true);
+for (i = 44; i < b.length; i++) { b[i] = 128; }
+return URL.createObjectURL(new Blob([b], { type: 'audio/wav' }));
+}
+function probe() {
+var t;
+var p;
+try {
+t = new Audio();
+t.src = silentUrl();
+p = t.play();
+} catch (e) { return; }
+if (!p || !p.then) { return; }
+p.then(function () {
+try { t.pause(); } catch (e) {}
+if (gate === 2) { gate = 0; post(); }
+}, function (e) {
+if (e && e.name === 'NotAllowedError' && gate === 2) { gate = 1; post(); }
+});
+}
 /* ---------- название трека ---------- */
 function setTitle(t) {
 t = String(t || '').replace(/\s+/g, ' ').replace(/^[\s\-–—|:.]+|[\s\-–—|:]+$/g, '');
@@ -391,25 +544,45 @@ idx = -1;
 title = '';
 err = '';
 fails = 0;
-send();
 return;
 }
 if (restart) {
 fails = 0;
 start(firstPlayable(), false, false);
-} else {
-send();
 }
 }
-window.E = {
-set: function (b) {
-var o;
-try { o = JSON.parse(b64d(b)); } catch (e) { return; }
-if (o) { apply(o); }
-},
-ping: function () { send(); }
-};
+var CMD = /^(\d+)\.([A-Za-z0-9_-]+)$/;
+function take(text, how) {
+var m = CMD.exec(String(text || ''));
+if (!m) { return; }
+var n = parseInt(m[1], 10);
+if (!(n > applied)) { return; }
+var o = null;
+try { o = JSON.parse(b64d(m[2])); } catch (e) { return; }
+if (!o || typeof o !== 'object') { return; }
+applied = n;
+via = how;
+apply(o);
 send();
+setTimeout(function () { dirty = true; }, 400);
+}
+function fromHash(how) {
+var h = String(location.hash || '');
+if (h.charAt(0) === '#') { h = h.substring(1); }
+if (h === lastHash) { return; }
+lastHash = h;
+if (!CMD.test(h)) {
+try { h = decodeURIComponent(h); } catch (e) {}
+}
+take(h, how);
+}
+var q = /[?&]c=([^&#]*)/.exec(String(location.search || ''));
+if (q) { take(q[1], 'q'); }
+fromHash('h');
+window.addEventListener('hashchange', function () { fromHash('c'); });
+setInterval(function () { fromHash('p'); }, 250);
+post();
+probe();
 })();
 </script>
 </body>

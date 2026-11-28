@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
 <title>efir</title>
 <style>
 body { background: #10130d; color: #ffefd7; font: 16px/1.5 sans-serif; margin: 40px; max-width: 640px; }
@@ -14,17 +15,35 @@ a { color: #69e799; }
 в localStorage, громкость, избранные станции и последнюю станцию. На сервер ничего не отправляется.</p>
 <p><a href="https://github.com/Iselinnn/deadlock">github.com/Iselinnn/deadlock</a></p>
 <script>
+/*
+ * Команды от игры приходят в хеше адреса: "#<номер>.<base64url JSON>", где JSON — это
+ * {"t":"set","d":{...настройки...}} или {"t":"get"}. Другого пути нет: с обновления Deadlock
+ * 1 октября 2026 года игра открывает в своей панели только https-адреса.
+ * Ответы уходят через заголовок страницы (мод слушает событие HTMLTitle), и в каждом стоит номер
+ * последней принятой команды (поле a).
+ */
 (function () {
+  'use strict';
+
   var KEY = 'efir.v1';
-  var MAX = 2800; // заголовок окна длиннее 4096 символов Chromium обрезает
-  var seq = 0;
+  var MAX = 2800; // заголовок длиннее 4096 символов Chromium обрезает
+  var GAP = 350;  // игра читает заголовок не мгновенно: чаще его менять нельзя
+  // Номера сообщений не должны повторяться, если страница загрузится заново.
+  var seq = Math.floor(Math.random() * 900000) * 1000;
+  var applied = 0;
+  var lastHash = null;
   var queue = [];
-  var timer = null;
+  var timer = 0;
+  var lastOut = 0;
 
   function pump() {
-    if (!queue.length) { timer = null; return; }
+    timer = 0;
+    if (!queue.length) { return; }
+    var wait = GAP - (Date.now() - lastOut);
+    if (wait > 0) { timer = setTimeout(pump, wait); return; }
+    lastOut = Date.now();
     document.title = queue.shift();
-    timer = setTimeout(pump, 60);
+    if (queue.length) { timer = setTimeout(pump, GAP); }
   }
 
   function push(s) {
@@ -32,17 +51,32 @@ a { color: #69e799; }
     if (!timer) { pump(); }
   }
 
-  // Ответ игре идёт через заголовок страницы: мод слушает событие HTMLTitle.
+  // В заголовок кладём только ASCII без пробелов: остальное в виде \uXXXX. Для JSON это то же
+  // самое, а Chromium не срежет пробел на краю части и не склеит два пробела в один.
+  function ascii(s) {
+    return s.replace(/[^\x21-\x7e]/g, function (ch) {
+      return '\\u' + ('0000' + ch.charCodeAt(0).toString(16)).slice(-4);
+    });
+  }
+
   function send(o) {
     var s, id, total, i;
     o.n = ++seq;
-    s = JSON.stringify(o);
+    o.a = applied;
+    s = ascii(JSON.stringify(o));
     if (s.length <= MAX) { push('EFIRS' + s); return; }
     id = seq;
     total = Math.ceil(s.length / MAX);
     for (i = 0; i < total; i++) {
       push('EFIRC' + id + ':' + i + ':' + total + ':' + s.substr(i * MAX, MAX));
     }
+  }
+
+  function read() {
+    var v = null;
+    var err = '';
+    try { v = localStorage.getItem(KEY); } catch (e) { err = String(e); }
+    send({ t: 'data', v: v, e: err });
   }
 
   function dec(s) {
@@ -55,26 +89,42 @@ a { color: #69e799; }
     return new TextDecoder('utf-8').decode(a);
   }
 
-  window.S = {
-    get: function () {
-      var v = null;
-      var err = '';
-      try { v = localStorage.getItem(KEY); } catch (e) { err = String(e); }
-      send({ t: 'data', v: v, e: err });
-    },
-    set: function (b) {
-      try {
-        var text = dec(b);
-        JSON.parse(text);
-        localStorage.setItem(KEY, text);
-        send({ t: 'saved' });
-      } catch (e) {
-        send({ t: 'err', e: String(e) });
-      }
-    }
-  };
+  var CMD = /^(\d+)\.([A-Za-z0-9_-]+)$/;
 
-  window.S.get();
+  function take(text) {
+    var m = CMD.exec(String(text || ''));
+    if (!m) { return; }
+    var n = parseInt(m[1], 10);
+    if (!(n > applied)) { return; }
+    applied = n;
+    var o = null;
+    try { o = JSON.parse(dec(m[2])); } catch (e) { o = null; }
+    if (!o || typeof o !== 'object') { send({ t: 'err', e: 'команда не прочитана' }); return; }
+    if (o.t === 'get') { read(); return; }
+    if (o.t !== 'set' || !o.d || typeof o.d !== 'object') { send({ t: 'err', e: 'неизвестная команда' }); return; }
+    try {
+      localStorage.setItem(KEY, JSON.stringify(o.d));
+      send({ t: 'saved' });
+    } catch (e2) {
+      send({ t: 'err', e: String(e2) });
+    }
+  }
+
+  function fromHash() {
+    var h = String(location.hash || '');
+    if (h.charAt(0) === '#') { h = h.substring(1); }
+    if (h === lastHash) { return; }
+    lastHash = h;
+    if (!CMD.test(h)) {
+      try { h = decodeURIComponent(h); } catch (e) {}
+    }
+    take(h);
+  }
+
+  read();
+  fromHash();
+  window.addEventListener('hashchange', fromHash);
+  setInterval(fromHash, 250);
 })();
 </script>
 </body>

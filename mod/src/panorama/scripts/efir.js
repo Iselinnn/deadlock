@@ -6,15 +6,16 @@
  * Скрипт подключается из base_hud.xml и делает три вещи:
  *  1. добавляет пункт «РАДИО» в меню по Esc;
  *  2. рисует окно со станциями, жанрами, поиском, избранным и громкостью;
- *  3. управляет звуковым движком: скрытой веб-страницей (CitadelHTMLPanel) с тегом <audio>.
+ *  3. управляет звуковым движком: веб-страницей с тегом <audio> в панели CitadelHTMLPanel.
  *
  * Строки "__EFIR_...__" подставляет сборка (tools/build.mjs).
  */
 (function () {
     var VERSION = "__EFIR_VERSION__";
     var CATALOG = "__EFIR_CATALOG__";
-    var ENGINE = "__EFIR_ENGINE__";
-    var STORE_URL = "https://iselinnn.github.io/deadlock/store.html";
+    var SITE = "https://iselinnn.github.io/deadlock/";
+    var ENGINE_URL = SITE + "engine.html?v=" + encodeURIComponent(VERSION);
+    var STORE_URL = SITE + "store.html?v=" + encodeURIComponent(VERSION);
     var KEY = "efir.v1";
     var PAGE = 60;
     var RESUME_MS = 10 * 60 * 1000;
@@ -101,7 +102,7 @@
             .replace(/[^a-z0-9а-я]+/g, " ").replace(/^ +| +$/g, "");
     }
 
-    // UTF-8 + base64url. В Panorama нет btoa, а в javascript:-адрес безопасно класть только такой алфавит.
+    // UTF-8 + base64url. В Panorama нет btoa, а в хеш адреса безопасно класть только такой алфавит.
     var B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 
     function utf8(str) {
@@ -184,6 +185,12 @@
         }
     })();
 
+    // Станцию можно включить: она есть в каталоге и у неё есть поток, который откроет движок.
+    function playable(id) {
+        var st = BY_ID[id];
+        return !!st && st.ok;
+    }
+
     // ------------------------------------------------------------------
     // Состояние и сохранение
     // ------------------------------------------------------------------
@@ -232,7 +239,7 @@
             var o = JSON.parse(raw);
             if (!absorb(o)) { return; }
             hadLocal = true;
-            if (o.on === true && typeof o.hb === "number" && Math.abs(Date.now() - o.hb) < RESUME_MS && BY_ID[S.last]) {
+            if (o.on === true && typeof o.hb === "number" && Math.abs(Date.now() - o.hb) < RESUME_MS && playable(S.last)) {
                 S.on = true;
             }
         } catch (e) {}
@@ -263,44 +270,58 @@
     // ------------------------------------------------------------------
     // Долгая память: крошечная https-страница, у которой есть свой localStorage
     // ------------------------------------------------------------------
-    var store = { panel: null, ready: false, sent: "", parts: {} };
+    // Команды странице едут в хеше её адреса, как и движку (см. ниже): "#<номер>.<base64url JSON>".
+    var store = {
+        panel: null, ready: false, created: 0, seq: 0, acked: 0, sentJson: "", sentAt: 0,
+        tries: 0, asks: 0, parts: {}, done: {}, err: ""
+    };
 
     function storeInit() {
         try {
             var ctx = $.GetContextPanel();
             if (!ctx) { return; }
-            store.panel = $.CreatePanel("CitadelHTMLPanel", ctx, "EfirStore");
-            store.panel.style.width = "0px";
-            store.panel.style.height = "0px";
-            store.panel.style.visibility = "collapse";
-            store.panel.hittest = false;
-            $.RegisterEventHandler("HTMLTitle", store.panel, function (p, title) {
-                if (!alive()) { return; }
-                try { onStoreTitle(title); } catch (e) { log("хранилище: " + e); }
+            var p = $.CreatePanel("CitadelHTMLPanel", ctx, "EfirStore");
+            p.style.width = "0px";
+            p.style.height = "0px";
+            p.style.visibility = "collapse";
+            p.hittest = false;
+            store.panel = p;
+            store.created = Date.now();
+            $.RegisterEventHandler("HTMLTitle", p, function (x, y) {
+                if (!alive() || p !== store.panel) { return; }
+                var t = typeof y === "string" ? y : (typeof x === "string" ? x : "");
+                try { onStoreTitle(t); } catch (e) { log("хранилище: " + e); }
             });
-            store.panel.SetURL(STORE_URL + "?v=" + encodeURIComponent(VERSION));
+            // Адрес задаём не сразу: панели нужен кадр, чтобы завести встроенный браузер.
+            later(0.5, function () {
+                if (p !== store.panel || !valid(p)) { return; }
+                try { p.SetURL(STORE_URL); } catch (e) { store.err = String(e); }
+            });
         } catch (e2) {
+            store.err = String(e2);
             log("хранилище недоступно: " + e2);
         }
     }
 
     function onStoreTitle(title) {
-        if (typeof title !== "string") { return; }
         if (title.indexOf("EFIRS") === 0) {
             onStoreMessage(title.substring(5));
             return;
         }
         var m = /^EFIRC(\d+):(\d+):(\d+):([\s\S]*)$/.exec(title);
         if (!m) { return; }
+        var id = m[1];
         var total = parseInt(m[3], 10);
         var idx = parseInt(m[2], 10);
-        if (!(total > 0 && total <= 64 && idx >= 0 && idx < total)) { return; }
-        var slot = store.parts[m[1]];
-        if (!slot) { slot = store.parts[m[1]] = { got: 0, a: [] }; }
+        // Событие заголовка приходит дважды: уже собранное сообщение второй раз не собираем.
+        if (store.done[id] || !(total > 0 && total <= 64 && idx >= 0 && idx < total)) { return; }
+        var slot = store.parts[id];
+        if (!slot) { slot = store.parts[id] = { got: 0, a: [] }; }
         if (slot.a[idx] === undefined) { slot.got++; }
         slot.a[idx] = m[4];
         if (slot.got === total) {
-            delete store.parts[m[1]];
+            delete store.parts[id];
+            store.done[id] = 1;
             onStoreMessage(slot.a.join(""));
         }
     }
@@ -308,7 +329,19 @@
     function onStoreMessage(json) {
         var msg = null;
         try { msg = JSON.parse(json); } catch (e) { return; }
-        if (!msg || msg.t !== "data") { return; }
+        if (!msg || typeof msg !== "object") { return; }
+        var a = msg.a | 0;
+        if (a > store.acked) { store.acked = a; }
+        if (msg.t === "err") {
+            store.err = clean(msg.e || "ошибка").slice(0, 60);
+            return;
+        }
+        if (msg.t === "saved") {
+            if (store.acked >= store.seq) { store.err = ""; }
+            return;
+        }
+        if (msg.t !== "data") { return; }
+        if (msg.e) { store.err = clean(msg.e).slice(0, 60); }
         var first = !store.ready;
         store.ready = true;
         if (!first) { return; }
@@ -319,7 +352,7 @@
                 var wasOn = S.on;
                 absorb(o);
                 S.on = wasOn;
-                if (!hadLocal && S.auto && BY_ID[S.last] && Date.now() - bootAt < 60000) {
+                if (!hadLocal && S.auto && playable(S.last) && Date.now() - bootAt < 60000) {
                     resume();
                 }
                 saveLocal();
@@ -334,183 +367,352 @@
         storeSave();
     }
 
+    function storeCommand(o) {
+        var url = STORE_URL + "#" + (store.seq + 1) + "." + b64(JSON.stringify(o));
+        // Слишком длинный адрес игра может не принять: лучше не сохранить, чем сломать страницу.
+        if (url.length > 28000) {
+            store.err = "слишком много данных";
+            return false;
+        }
+        store.seq++;
+        store.sentAt = Date.now();
+        try {
+            store.panel.SetURL(url);
+        } catch (e) {
+            store.err = String(e);
+            return false;
+        }
+        return true;
+    }
+
     function storeSave() {
         if (!store.ready || !valid(store.panel)) { return; }
-        var json = JSON.stringify(snapshot());
-        if (json === store.sent) { return; }
-        store.sent = json;
-        try {
-            store.panel.SetURL("javascript:S.set('" + b64(json) + "');void(0)");
-        } catch (e) {}
+        var snap = snapshot();
+        var json = JSON.stringify(snap);
+        if (json === store.sentJson) { return; }
+        if (storeCommand({ t: "set", d: snap })) {
+            store.sentJson = json;
+            store.tries = 0;
+        }
+    }
+
+    // Раз в пару секунд: страница молчит — просим данные ещё раз; сохранение не подтверждено — повторяем.
+    function storeWatch(now) {
+        if (!valid(store.panel)) { return; }
+        if (!store.ready) {
+            if (store.asks < 3 && now - Math.max(store.created, store.sentAt) > 10000) {
+                store.asks++;
+                storeCommand({ t: "get" });
+            }
+            return;
+        }
+        if (store.sentJson && store.acked < store.seq && store.tries < 3 && now - store.sentAt > ACK_MS) {
+            store.tries++;
+            var snap = snapshot();
+            if (storeCommand({ t: "set", d: snap })) { store.sentJson = JSON.stringify(snap); }
+        }
+    }
+
+    function storeText() {
+        if (!valid(store.panel)) { return "нет" + (store.err ? " (" + store.err + ")" : ""); }
+        if (!store.ready) { return "нет ответа"; }
+        if (store.err) { return "сбой " + store.err; }
+        return store.acked >= store.seq ? "ок" : "не подтверждено " + store.acked + "/" + store.seq;
     }
 
     // ------------------------------------------------------------------
     // Звуковой движок
     // ------------------------------------------------------------------
-    var BOOT = "__EFIR_BOOT__";
-    var ENGINE_URL = "data:text/html;charset=utf-8," + encodeURIComponent(ENGINE);
-    var BOOT_URL = "data:text/html;charset=utf-8," + encodeURIComponent(BOOT);
-    var ENGINE_HOSTED = "https://iselinnn.github.io/deadlock/engine.html?v=" + encodeURIComponent(VERSION);
-    var PROBE_URL = "https://store.steampowered.com/app/1422450/";
-    // Способы загрузить страницу движка, по очереди, пока один не ответит: маленькая data:-страница,
-    // которая подтягивает скрипт с GitHub Pages; та же страница целиком на Pages; полная data:-страница;
-    // адрес атрибутом при создании; проба со страницей Steam (только чтобы понять, грузится ли хоть что-то).
-    var MODES = ["boot", "https", "data", "attr", "steam"];
-    var PROBE_MS = 9000;
+    // С обновления Deadlock 1 октября 2026 года SetURL открывает только https-адреса: javascript:,
+    // data: и http: превращаются в about:blank. Поэтому страница движка лежит на GitHub Pages
+    // (mod/engine/engine.html), а команды едут в хеше её адреса: "#<номер>.<base64url JSON>".
+    // Смена хеша страницу не перезагружает. Страница отвечает через document.title (событие
+    // HTMLTitle) и в каждом ответе называет номер последней принятой команды.
+    var LOAD_MS = [15000, 30000, 60000];
+    var ACK_MS = 4000;
+    var GAP_MS = 150;
+    var PING_MS = 30000;
+    var ASK_LABEL = "ЧТОБЫ ВКЛЮЧИТЬ ЗВУК, НАЖМИТЕ НА ЗЕЛЁНУЮ ПОЛОСУ НИЖЕ";
+    var ASK_STATUS = "Нажмите на зелёную полосу выше: без клика игра не включает звук";
+    var DIAG_HINT = "Нет звука: кликните по полосе ниже. Не помогло: приложите снимок этого окна к сообщению об ошибке. ";
     var eng = {
-        panel: null, ready: false, created: 0, lastMsg: 0, tries: 0, mode: 0, log: [], seen: {},
-        sent: "", sentAt: 0, cmds: 0, msgs: 0, raw: "", fail: "",
-        k: "", st: "idle", title: "", err: "", w: 0, caps: null, http: true
+        panel: null, ready: false, created: 0, loads: 0, tries: 0, fail: "", api: "", inWindow: false,
+        seq: 0, sentJson: "", sentAt: 0, resent: 0, queued: 0, acked: 0,
+        boot: "", boots: 0, n: 0, lastMsg: 0, via: "", gate: 2, clicks: 0, note: "", pv: "",
+        seen: {}, blank: false, log: [],
+        k: "", st: "idle", title: "", err: "", w: 0, caps: null, http: false
     };
-
-    function modeName() {
-        return MODES[eng.mode % MODES.length];
-    }
-
-    function modeUrl(mode) {
-        if (mode === "boot") { return BOOT_URL; }
-        if (mode === "data") { return ENGINE_URL; }
-        if (mode === "steam") { return PROBE_URL; }
-        return ENGINE_HOSTED;
-    }
-
-    function seenText() {
-        var a = [];
-        var k;
-        for (k in eng.seen) { a.push(k + "×" + eng.seen[k]); }
-        return a.length ? a.join(", ") : "ответов нет";
-    }
     var playSeq = 0;
     var desiredKey = "";
+    var nudgeSeq = 0;
 
     function newKey(id) {
         playSeq++;
         return id + ":" + playSeq + ":" + (Date.now() % 1000000);
     }
 
-    // Страница движка живёт внутри окна (как у Lockify) и показывает своё состояние; до первого
-    // открытия окна она невидимая под корнем HUD. Ответы не обязательны: команды шлём и вслепую.
-    function engineCreate() {
+    function seenText() {
+        var a = [];
+        var k;
+        for (k in eng.seen) { a.push(k + "×" + eng.seen[k]); }
+        return a.join(", ");
+    }
+
+    // Что панель браузера умеет сверх обычной панели: пригодится, если понадобится другой способ.
+    function apiOf(p, plain) {
+        var base = {};
+        var out = [];
+        var k;
         try {
-            var parent = valid(ui.screen) ? ui.screen : $.GetContextPanel();
-            if (!parent) { return; }
-            if (valid(eng.panel)) {
-                try { eng.panel.DeleteAsync(0); } catch (e) {}
+            for (k in plain) { base[k] = 1; }
+            for (k in p) {
+                if (!base[k]) { out.push(k); }
             }
-            var mode = modeName();
-            var url = modeUrl(mode);
-            eng.ready = false;
-            eng.sent = "";
-            eng.sentAt = 0;
-            eng.cmds = 0;
-            eng.msgs = 0;
-            eng.raw = "";
-            eng.fail = "";
-            eng.seen = {};
-            eng.k = "";
-            eng.st = "idle";
-            eng.title = "";
-            eng.created = Date.now();
-            eng.lastMsg = 0;
-            var p = null;
-            if (mode === "attr") {
-                try { p = $.CreatePanel("CitadelHTMLPanel", parent, "EfirEngine", { url: url }); } catch (e1) { p = null; }
-            }
-            if (!p) { p = $.CreatePanel("CitadelHTMLPanel", parent, "EfirEngine"); }
-            if (valid(ui.screen)) {
-                p.AddClass("EfirEngine");
-            } else {
-                p.style.width = "32px";
-                p.style.height = "32px";
-                p.style.opacity = "0";
-            }
-            p.hittest = false;
-            eng.panel = p;
-            $.RegisterEventHandler("HTMLTitle", p, function (x, y) {
-                if (!alive() || p !== eng.panel) { return; }
-                var t = typeof y === "string" ? y : (typeof x === "string" ? x : "");
-                var key = t.slice(0, 20);
-                eng.msgs++;
-                eng.raw = t;
-                eng.seen[key] = (eng.seen[key] || 0) + 1;
-                try { onEngineTitle(t); } catch (e) { log("движок: " + e); }
-                refreshNow();
-            });
-            // Адрес задаём не сразу: панели нужен кадр, чтобы завести встроенный браузер.
-            if (mode !== "attr") {
-                later(0.5, function () {
-                    if (p !== eng.panel || !valid(p)) { return; }
-                    try { p.SetURL(url); } catch (e2) { eng.fail = String(e2); }
-                });
-            }
-        } catch (e3) {
-            eng.fail = String(e3);
-            log("движок не создан: " + e3);
+        } catch (e) {}
+        out.sort();
+        return out.join(" ").slice(0, 300);
+    }
+
+    // Встроенный браузер может не перерисовать страницу, пока его не тронуть (на это жалуются
+    // авторы других модов): несколько раз чуть меняем прозрачность панели. Размер не трогаем.
+    function nudgeStep(n, value) {
+        return function () {
+            if (n !== nudgeSeq || !isOpen || !eng.inWindow || !valid(eng.panel)) { return; }
+            try { eng.panel.style.opacity = value; } catch (e) {}
+        };
+    }
+
+    function nudge() {
+        var n = ++nudgeSeq;
+        var times = [0.05, 0.3, 0.8, 1.6];
+        for (var i = 0; i < times.length; i++) {
+            later(times[i], nudgeStep(n, i % 2 ? "1" : "0.99"));
         }
     }
 
+    // После неудачи со встроенным браузером следующую попытку откладываем, с каждым разом дальше.
+    function engineDue(now) {
+        return !eng.fail || now - eng.created > Math.min(60000, 3000 * Math.pow(2, eng.tries));
+    }
+
+    // Панель со страницей живёт в полосе внутри окна радио: там видно её состояние, и по ней можно
+    // кликнуть, если игра не даёт включить звук без клика. Пока окно закрыто, страница работает
+    // невидимой. Размер панели не меняем никогда: после смены размера страница остаётся пустой.
+    function engineCreate() {
+        eng.created = Date.now();
+        try {
+            build();
+            var inWindow = valid(ui.screen);
+            var parent = inWindow ? ui.screen : $.GetContextPanel();
+            if (!parent) {
+                eng.fail = "нет панели HUD";
+                eng.tries++;
+                return;
+            }
+            if (valid(eng.panel)) {
+                try { eng.panel.DeleteAsync(0); } catch (e) {}
+            }
+            eng.panel = null;
+            eng.ready = false;
+            eng.loads++;
+            eng.fail = "";
+            eng.sentJson = "";
+            eng.sentAt = 0;
+            eng.resent = 0;
+            eng.queued = 0;
+            eng.acked = 0;
+            eng.boot = "";
+            eng.n = 0;
+            eng.lastMsg = 0;
+            eng.via = "";
+            eng.gate = 2;
+            eng.clicks = 0;
+            eng.note = "";
+            eng.seen = {};
+            eng.blank = false;
+            eng.k = "";
+            eng.st = "idle";
+            eng.title = "";
+            eng.err = "";
+            var p = $.CreatePanel("CitadelHTMLPanel", parent, "EfirEngine");
+            if (inWindow) {
+                p.AddClass("EfirEngine");
+                p.hittest = true;
+            } else {
+                p.style.width = "64px";
+                p.style.height = "64px";
+                p.style.opacity = "0";
+                p.hittest = false;
+            }
+            eng.panel = p;
+            eng.inWindow = inWindow;
+            eng.api = apiOf(p, parent);
+            $.RegisterEventHandler("HTMLTitle", p, function (x, y) {
+                if (!alive() || p !== eng.panel) { return; }
+                var t = typeof y === "string" ? y : (typeof x === "string" ? x : "");
+                try { onEngineTitle(t); } catch (e) { log("движок: " + e); }
+            });
+            // Адрес задаём не сразу: панели нужен кадр, чтобы завести встроенный браузер. Первая
+            // команда едет прямо в нём: слать её отдельно, пока страница грузится, нельзя, новый
+            // адрес оборвал бы загрузку.
+            later(0.5, function () {
+                if (p !== eng.panel || !valid(p)) { return; }
+                engineSend();
+            });
+        } catch (e3) {
+            eng.fail = String(e3);
+            eng.tries++;
+            log("движок не создан: " + e3);
+        }
+        refreshNow();
+    }
+
     function engineEnsure() {
-        if (!valid(eng.panel)) { engineCreate(); }
+        if (!valid(eng.panel) && engineDue(Date.now())) { engineCreate(); }
+    }
+
+    function engineRetry(why) {
+        eng.log.push(why);
+        if (eng.log.length > 4) { eng.log.shift(); }
+        eng.tries++;
+        engineCreate();
+    }
+
+    // Потоки, которые страница на https сможет открыть: остальные незачем возить в адресе.
+    function streamsFor(st) {
+        var out = [];
+        for (var i = 0; i < st.streams.length; i++) {
+            var x = st.streams[i];
+            if (eng.http || /^https:/i.test(x.u) || /^https:/i.test(x.h || "")) { out.push(x); }
+        }
+        return out.length ? out : st.streams;
     }
 
     function desired() {
         var st = S.on ? BY_ID[S.last] : null;
         return {
             k: st ? desiredKey : "",
-            u: st ? st.streams : [],
+            u: st ? streamsFor(st) : [],
             v: S.vol / 100,
             m: !!S.muted,
             p: !!st
         };
     }
 
-    function engineSync(force) {
-        if (S.on) { engineEnsure(); }
-        // Команды только после ответа страницы: javascript:-адрес до загрузки сбивает саму загрузку.
-        if (!valid(eng.panel) || !eng.ready) { return; }
+    function engineSend() {
+        if (!valid(eng.panel)) { return; }
         var json = JSON.stringify(desired());
-        if (!force && json === eng.sent) { return; }
-        eng.sent = json;
+        eng.seq++;
+        eng.sentJson = json;
         eng.sentAt = Date.now();
-        eng.cmds++;
+        eng.queued = 0;
         try {
-            eng.panel.SetURL("javascript:E.set('" + b64(json) + "');void(0)");
-        } catch (e) {}
+            eng.panel.SetURL(ENGINE_URL + "#" + eng.seq + "." + b64(json));
+        } catch (e) {
+            eng.fail = String(e);
+        }
     }
 
-    function onEngineTitle(title) {
-        if (typeof title !== "string" || title.indexOf("EFIR{") !== 0) { return; }
+    function engineSync(force) {
+        if (S.on) { engineEnsure(); }
+        // До первого ответа страницы ничего не шлём: новый адрес оборвал бы её загрузку.
+        if (!valid(eng.panel) || !eng.ready) { return; }
+        if (!force && JSON.stringify(desired()) === eng.sentJson) { return; }
+        var gap = Date.now() - eng.sentAt;
+        if (gap >= 0 && gap < GAP_MS) {
+            // Частые команды (громкость) придерживаем: следом уйдёт одно, самое свежее состояние.
+            var first = !eng.queued;
+            eng.queued = (force || eng.queued === 2) ? 2 : 1;
+            if (first) {
+                later((GAP_MS - gap) / 1000 + 0.02, function () {
+                    var again = eng.queued;
+                    eng.queued = 0;
+                    if (again) { engineSync(again === 2); }
+                });
+            }
+            return;
+        }
+        engineSend();
+    }
+
+    // Заголовки, которые не стали ответом страницы, считаем для строки диагностики.
+    function sawTitle(key) {
+        var kinds = 0;
+        var k;
+        for (k in eng.seen) { kinds++; }
+        if (eng.seen[key] === undefined && kinds >= 6) { key = "прочее"; }
+        eng.seen[key] = (eng.seen[key] || 0) + 1;
+        refreshNow();
+    }
+
+    function onEngineTitle(t) {
+        if (t.indexOf("EFIR{") !== 0) {
+            // Чужой заголовок: имя страницы, пока она грузится, или about:blank, если игра не пустила
+            // адрес.
+            if (t === "about:blank" && eng.ready) { eng.blank = true; }
+            sawTitle(t.slice(0, 24) || "(пусто)");
+            return;
+        }
         var m = null;
-        try { m = JSON.parse(title.substring(4)); } catch (e) { return; }
-        if (!m) { return; }
-        var first = !eng.ready;
+        try { m = JSON.parse(t.substring(4)); } catch (e) { m = null; }
+        if (!m || typeof m !== "object") {
+            // Ответ страницы не разобрался: похоже, заголовок дошёл до игры не целиком.
+            sawTitle("ответ не разобран, знаков " + t.length);
+            return;
+        }
+        var b = String(m.b || "");
+        var n = m.n | 0;
+        eng.lastMsg = Date.now();
+        eng.blank = false;
+        // Событие приходит дважды на один заголовок, а старый ответ может догнать новый.
+        if (eng.ready && b === eng.boot && n <= eng.n) { return; }
+        var fresh = !eng.ready || b !== eng.boot;
+        var wasGate = eng.gate;
+        var wasClicks = fresh ? 0 : eng.clicks;
+        if (fresh) { eng.boots++; }
         eng.ready = true;
         eng.tries = 0;
-        eng.lastMsg = Date.now();
+        eng.boot = b;
+        eng.n = n;
+        eng.acked = m.a | 0;
+        eng.via = clean(m.q || "").slice(0, 4);
+        eng.gate = m.g === 0 ? 0 : (m.g === 1 ? 1 : 2);
+        eng.clicks = m.cl | 0;
+        eng.note = clean(m.d || "").slice(0, 120);
+        eng.pv = clean(m.pv || "").slice(0, 24);
         eng.k = String(m.k || "");
         eng.st = String(m.s || "idle");
         eng.title = clean(m.t || "");
         eng.err = String(m.e || "");
         eng.w = m.w | 0;
-        var http = m.x === undefined ? true : !!m.x;
+        if (eng.acked >= eng.seq) { eng.resent = 0; }
+        var http = !!m.x;
         if ((typeof m.c === "string" && m.c !== eng.caps) || http !== eng.http) {
-            eng.caps = typeof m.c === "string" ? m.c : eng.caps;
+            if (typeof m.c === "string") { eng.caps = m.c; }
             eng.http = http;
             applyCaps();
         }
-        var want = desired();
-        if (first) {
-            engineSync(true);
-        } else if ((eng.k !== want.k || (want.p && eng.st === "idle")) && Date.now() - eng.sentAt > 1500) {
-            engineSync(true);
+        if (fresh) {
+            // Страница загрузилась заново: первая команда была в её адресе. Если она её не увидела
+            // или состояние с тех пор изменилось, шлём ещё раз.
+            if (eng.acked < eng.seq || JSON.stringify(desired()) !== eng.sentJson) { engineSync(true); }
+            nudge();
+        }
+        if (isOpen && (eng.clicks > wasClicks || (wasGate === 1 && eng.gate === 0))) {
+            // Клик по странице забирает клавиатуру себе: возвращаем её окну, чтобы работал Esc.
+            later(0.05, function () {
+                try {
+                    if (isOpen && valid(ui.win)) { ui.win.SetFocus(); }
+                } catch (e2) {}
+            });
         }
         refreshNow();
     }
 
-    // Станции, у которых нет ни одного потока в понятном игре формате, убираем из списков.
+    // Какие станции показывать. Страница движка открыта по https, поэтому у станции должен быть
+    // хотя бы один https-поток, а когда страница сообщит, какие форматы умеет, ещё и понятный формат.
     function applyCaps() {
-        var caps = eng.caps;
-        if (typeof caps !== "string" || caps.indexOf("m") < 0) { return; }
+        var caps = (typeof eng.caps === "string" && eng.caps.indexOf("m") >= 0) ? eng.caps : null;
         var dirty = false;
         for (var i = 0; i < STATIONS.length; i++) {
             var st = STATIONS[i];
@@ -518,37 +720,44 @@
             for (var j = 0; j < st.streams.length; j++) {
                 var c = st.streams[j].c;
                 var secure = /^https:/i.test(st.streams[j].u) || /^https:/i.test(st.streams[j].h || "");
-                if ((!c || caps.indexOf(c) >= 0) && (eng.http || secure)) { ok = true; break; }
+                if ((!caps || !c || caps.indexOf(c) >= 0) && (eng.http || secure)) { ok = true; break; }
             }
             if (st.ok !== ok) { st.ok = ok; dirty = true; }
         }
         if (dirty) { refreshAll(); }
     }
 
-    // Если страница из data:-адреса молчит 25 с, пробуем ту же страницу с GitHub Pages (там нет
-    // http-потоков), потом возвращаемся к data: и дальше работаем вслепую, повторяя команду.
+    // Раз в две секунды: страница не загрузилась — создаём панель заново (всё реже); команда не
+    // подтверждена — повторяем под новым номером, потом пересоздаём панель; давно тихо — проверяем
+    // связь командой. По молчанию страницу мёртвой не считаем: у невидимой страницы таймеры редкие,
+    // а подтверждение команды от таймеров не зависит.
     function watch() {
-        if (S.on || valid(eng.panel)) {
-            var now = Date.now();
-            if (!valid(eng.panel)) {
-                engineCreate();
-            } else if (!eng.ready) {
-                if (now - eng.created > PROBE_MS && eng.tries < MODES.length * 2) {
-                    eng.log.push(modeName() + " " + Math.round((now - eng.created) / 1000) + " с: " + seenText());
-                    if (eng.log.length > 6) { eng.log.shift(); }
-                    eng.tries++;
-                    eng.mode++;
-                    engineCreate();
+        var now = Date.now();
+        var need = S.on || isOpen;
+        if (!valid(eng.panel)) {
+            if (need && engineDue(now)) { engineCreate(); }
+        } else if (!eng.ready) {
+            if (need && now - eng.created > LOAD_MS[Math.min(eng.tries, LOAD_MS.length - 1)]) {
+                engineRetry("нет ответа " + Math.round((now - eng.created) / 1000) + " с (" + (seenText() || "заголовков нет") + ")");
+            }
+        } else if (eng.blank) {
+            if (need) { engineRetry("пустая страница вместо движка"); }
+        } else {
+            engineSync(false);
+            if (eng.acked < eng.seq) {
+                if (now - eng.sentAt > ACK_MS) {
+                    if (eng.resent < 2) {
+                        eng.resent++;
+                        engineSend();
+                    } else if (isOpen || !isLive()) {
+                        engineRetry("команда " + eng.seq + " без ответа, принято " + eng.acked);
+                    }
                 }
-            } else if (now - eng.lastMsg > 30000) {
-                engineCreate();
-            } else {
-                engineSync(false);
-                if (S.on && eng.sentAt > 0 && eng.k !== desiredKey && now - eng.sentAt > 4000) {
-                    engineSync(true);
-                }
+            } else if (need && now - Math.max(eng.lastMsg, eng.sentAt) > (isOpen ? 10000 : PING_MS)) {
+                engineSend();
             }
         }
+        storeWatch(now);
         later(2.0, watch);
     }
 
@@ -561,7 +770,7 @@
     // Действия
     // ------------------------------------------------------------------
     function resume() {
-        if (!BY_ID[S.last]) { return; }
+        if (!playable(S.last)) { return; }
         S.on = true;
         desiredKey = newKey(S.last);
         engineSync(false);
@@ -597,7 +806,7 @@
     function toggle() {
         if (S.on) {
             stop();
-        } else if (BY_ID[S.last]) {
+        } else if (playable(S.last)) {
             play(S.last);
         } else {
             random();
@@ -892,19 +1101,24 @@
     // Статус и обновление интерфейса
     // ------------------------------------------------------------------
     function statusText() {
-        if (!BY_ID[S.last]) { return "Выберите станцию из списка"; }
-        if (!S.on) { return "Остановлено"; }
+        var st = BY_ID[S.last];
+        if (!st) { return "Выберите станцию из списка"; }
+        if (!S.on) { return st.ok ? "Остановлено" : "Станция недоступна: игра открывает только https-потоки"; }
+        if (!valid(eng.panel)) { return eng.fail ? "Звуковой движок не создан" : "Запуск..."; }
         if (!eng.ready) {
-            if (!valid(eng.panel)) { return eng.fail ? "Звуковой движок не создан" : "Запуск..."; }
-            if (eng.tries >= MODES.length * 2) { return "Страница движка не загружается ни одним способом"; }
-            return "Запуск движка, способ " + modeName() + ", " + Math.round((Date.now() - eng.created) / 1000) + " с";
+            if (eng.tries > 0) { return "Страница движка не загружается: нужен интернет и доступ к github.io"; }
+            return "Загрузка страницы движка, " + Math.round((Date.now() - eng.created) / 1000) + " с";
         }
-        if (eng.k !== desiredKey) { return "Подключение..."; }
+        if (eng.gate === 1) { return ASK_STATUS; }
+        if (eng.k !== desiredKey) {
+            return eng.resent > 0 ? "Движок не отвечает на команды, пробую ещё раз" : "Подключение...";
+        }
         if (eng.st === "playing") { return eng.title || "В эфире"; }
         if (eng.st === "buffering") { return "Буферизация..."; }
         if (eng.st === "retry") {
-            if (eng.err === "format") { return "Игра не умеет играть этот поток"; }
-            return "Станция не отвечает, повтор через " + Math.max(1, eng.w) + " с";
+            // Отказ в самом начале браузер не различает: станция недоступна или формат не тот.
+            return (eng.err === "format" ? "Поток не открылся: станция недоступна или формат не подходит" : "Станция не отвечает") +
+                ", повтор через " + Math.max(1, eng.w) + " с";
         }
         return "Подключение...";
     }
@@ -913,35 +1127,62 @@
         return S.on && eng.ready && eng.k === desiredKey && eng.st === "playing";
     }
 
-    // Строка для отчёта об ошибке: что с движком, сколько команд ушло и ответов пришло.
+    // Игра не даёт странице включить звук, пока по ней не кликнут.
+    function needClick() {
+        return eng.ready && eng.gate === 1;
+    }
+
+    // Строка для отчёта о неполадке: по ней видно, на каком шаге остановился звук.
     function diagText() {
+        var now = Date.now();
+        var age = Math.round((now - eng.created) / 1000);
+        var seen = seenText();
         var s = "движок: ";
-        if (valid(eng.panel)) {
-            s += modeName() + " " + Math.round((Date.now() - eng.created) / 1000) + " с, " + seenText();
+        if (!valid(eng.panel)) {
+            s += eng.fail ? "не создан" : "не запущен";
+        } else if (!eng.ready) {
+            s += "страница грузится " + age + " с, " + (seen ? "заголовки: " + seen : "заголовков нет");
         } else {
-            s += "нет";
+            s += "страница " + (eng.pv || "?") + ", " + age + " с" +
+                "; команд " + eng.seq + ", принято " + eng.acked + (eng.via ? " (" + eng.via + ")" : "") +
+                "; звук: " + (eng.gate === 0 ? "разрешён" : (eng.gate === 1 ? "нужен клик" : "проверка")) +
+                ", кликов " + eng.clicks +
+                "; " + eng.st + (eng.err ? " [" + eng.err + "]" : "") +
+                "; форматы " + (eng.caps || "?") + (eng.http ? "" : ", без http") +
+                "; " + (eng.note || "-") +
+                "; ответ " + Math.round((now - eng.lastMsg) / 1000) + " с назад";
+            if (seen && seen !== "efir×1") { s += "; заголовки: " + seen; }
         }
-        if (eng.fail) { s += ", ошибка " + eng.fail; }
-        s += "; команд " + eng.cmds;
+        if (eng.loads > 1 || eng.boots > 1) { s += "; загрузок " + eng.loads + "/" + eng.boots; }
+        if (eng.fail) { s += "; сбой: " + eng.fail; }
         if (eng.log.length) { s += "; раньше: " + eng.log.join(" | "); }
-        return s + "; v" + VERSION;
+        s += "; память: " + storeText();
+        if (eng.api && (!eng.ready || eng.gate === 1)) { s += "; панель: " + eng.api; }
+        return s + "; мод " + VERSION;
     }
 
     function refreshNow() {
         var st = BY_ID[S.last];
         var live = isLive();
+        var ask = needClick();
         if (valid(ui.esc)) {
             cls(ui.esc, "EfirOn", S.on && !!st);
             cls(ui.esc, "EfirLive", live);
-            text(ui.escStation, S.on && st ? st.name : "");
+            text(ui.escStation, S.on && st ? (ask ? "нужен клик в окне радио" : st.name) : "");
         }
         if (!valid(ui.root)) { return; }
+        if (ask !== ui.ask) {
+            ui.ask = ask;
+            cls(ui.win, "EfirAsk", ask);
+            nudge();
+        }
         text(ui.nowName, st ? st.name : "Эфир");
         text(ui.nowStatus, statusText());
-        text(ui.diag, diagText());
+        text(ui.diag, DIAG_HINT + diagText());
         cls(ui.foot, "EfirOn", S.on && !!st);
         cls(ui.foot, "EfirLive", live);
-        cls(ui.foot, "EfirTrouble", S.on && eng.st === "retry");
+        cls(ui.foot, "EfirHint", S.on && ask);
+        cls(ui.foot, "EfirTrouble", S.on && !ask && (eng.st === "retry" || (!eng.ready && eng.tries > 0)));
     }
 
     function refreshVol() {
@@ -1050,14 +1291,16 @@
         mk("Panel", auto, "", "EfirAutoBox");
         var autoLabel = mk("Label", auto, "", "EfirAutoLabel");
         on(auto, "onactivate", toggleAuto);
-        var diag = mk("Label", left, "", "EfirDiag");
         var right = mk("Panel", body, "", "EfirRight");
         var listHead = mk("Label", right, "", "EfirListHead");
         var list = mk("Panel", right, "EfirList", "EfirList");
 
-        // Экран движка: страница сама пишет своё состояние, это видно при разборе проблем
+        // Строка диагностики, под ней полоса движка: страница пишет в ней своё состояние, а если
+        // игра не даёт включить звук без клика, становится большой зелёной кнопкой. Полоса стоит
+        // прямо над подвалом, чтобы не двигаться, когда строка диагностики меняет высоту.
+        var diag = mk("Label", win, "", "EfirDiag");
+        text(mk("Label", win, "", "EfirAskLabel"), ASK_LABEL);
         var screen = mk("Panel", win, "", "EfirScreen");
-        screen.hittest = false;
 
         // Подвал
         var foot = mk("Panel", win, "", "EfirFooter");
@@ -1168,6 +1411,12 @@
         setEscapeBackground(false);
         try { ui.win.SetFocus(); } catch (e) {}
         engineEnsure();
+        if (eng.ready) {
+            // Проверяем связь со страницей сразу, а не когда игрок уже выбрал станцию.
+            eng.resent = 0;
+            engineSend();
+        }
+        nudge();
         markRows();
         refreshVol();
         refreshNow();
@@ -1252,6 +1501,7 @@
 
     function boot() {
         sweep();
+        applyCaps();
         loadLocal();
         buildCats();
         if (S.on) {

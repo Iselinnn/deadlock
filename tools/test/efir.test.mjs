@@ -1,18 +1,78 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import vm from 'node:vm';
-import { buildFiles, buildVpk, compactCatalog, MARKER } from '../build.mjs';
+import { buildFiles, buildVpk, compactCatalog, MARKER, ROOT } from '../build.mjs';
 import { readVpk } from '../s2/vpk.mjs';
 import { makePanorama } from './panorama-mock.mjs';
 
-const CMD = /^javascript:(E|S)\.set\('([A-Za-z0-9_-]+)'\);void\(0\)$/;
+const SITE = 'https://iselinnn.github.io/deadlock/';
+const COMMAND = /^https:\/\/iselinnn\.github\.io\/deadlock\/(engine|store)\.html\?v=[^#?&]+#(\d+)\.([A-Za-z0-9_-]+)$/;
+const PV = '0.0.0-abc123';
+const BAD_LOG = /ошибка|не создан|не удался|не прочитан/;
 
-function lastCommand(panel, who) {
-  const u = panel.urls.filter((x) => x.startsWith(`javascript:${who}.set(`)).pop();
-  assert.ok(u, `панель не получила команду ${who}.set`);
-  const m = CMD.exec(u);
-  assert.ok(m, `команда в неожиданном виде: ${u.slice(0, 60)}`);
-  return JSON.parse(Buffer.from(m[2], 'base64url').toString('utf8'));
+/** Команды, которые панель получила в хеше адреса: [{ seq, o }, ...]. */
+function sent(panel, page) {
+  const out = [];
+  for (const u of panel.urls) {
+    if (!u.includes('#')) continue;
+    const m = COMMAND.exec(u);
+    assert.ok(m && m[1] === page, `адрес в неожиданном виде: ${u.slice(0, 90)}`);
+    out.push({ seq: Number(m[2]), o: JSON.parse(Buffer.from(m[3], 'base64url').toString('utf8')) });
+  }
+  return out;
+}
+
+function last(panel, page) {
+  const a = sent(panel, page);
+  assert.ok(a.length, `панель не получила ни одной команды (${page})`);
+  return a[a.length - 1];
+}
+
+function start() {
+  const built = buildFiles();
+  const P = makePanorama();
+  const ctx = vm.createContext({ $: P.$, Date: P.Date });
+  vm.runInContext(built.script, ctx, { filename: 'efir.js' });
+  const api = ctx.__efir;
+  assert.ok(api, 'скрипт не выставил __efir');
+  return { built, P, api };
+}
+
+const engineOf = (P) => P.hud.FindChildTraverse('EfirEngine');
+
+function openWindow(P) {
+  const btn = P.row.FindChild('EfirEscBtn');
+  assert.ok(btn, 'кнопка РАДИО не добавлена в SettingsRow');
+  P.esc.AddClass('ShowEscapeMenu');
+  btn.fire('onactivate');
+  const root = P.hud.FindChild('EfirRoot');
+  assert.ok(root, 'окно не создано');
+  return { btn, root, win: root.FindChild('EfirWindow'), diag: root.byClass('EfirDiag')[0] };
+}
+
+/**
+ * Страница движка понарошку: шлёт заголовки так же, как mod/engine/engine.html.
+ * Если не сказано иное, подтверждает последнюю команду, которую получила панель.
+ */
+function fakePage(P, boot) {
+  let n = 0;
+  const s = { g: 2, cl: 0, k: '', s: 'idle', t: '', e: '' };
+  return {
+    say(extra = {}) {
+      const { a, q, ...rest } = extra;
+      Object.assign(s, rest);
+      const panel = engineOf(P);
+      const cmds = sent(panel, 'engine');
+      const acked = a !== undefined ? a : (cmds.length ? cmds[cmds.length - 1].seq : 0);
+      P.title(panel, 'EFIR' + JSON.stringify({
+        n: ++n, a: acked, b: boot, q: q === undefined ? 'c' : q, g: s.g, cl: s.cl,
+        k: s.k, s: s.s, i: 0, h: 0, t: s.t, e: s.e, w: 0, c: 'ma', x: 0,
+        d: 'cr126 act0 vis net00', pv: PV,
+      }));
+    },
+  };
 }
 
 test('каталог сжимается в формат efir.js', () => {
@@ -36,23 +96,30 @@ test('каталог сжимается в формат efir.js', () => {
   ]]]);
 });
 
-test('страница движка: синтаксис и протокол', () => {
-  const { engine } = buildFiles();
+test('страница движка: синтаксис, метка сборки, копия в docs/', () => {
+  const { engine, version } = buildFiles();
   const m = /<script>([\s\S]*?)<\/script>/.exec(engine);
   assert.ok(m, 'в engine.html нет <script>');
   assert.doesNotThrow(() => new vm.Script(m[1], { filename: 'engine.html' }));
-  assert.ok(engine.includes('window.E'));
   assert.ok(engine.includes('<audio'));
+  assert.ok(!engine.includes('__EFIR_PAGE__'), 'метка страницы не подставлена');
+  assert.match(engine, new RegExp(`var PAGE = '${version.replace(/\./g, '\\.')}-[0-9a-f]{6}';`));
+  // Эту страницу раздаёт GitHub Pages из docs/: после правки исходника нужен npm run build.
+  const hosted = fs.readFileSync(path.join(ROOT, 'docs', 'engine.html'), 'utf8');
+  assert.equal(hosted, engine, 'docs/engine.html устарел: запустите npm run build');
+  assert.ok(!fs.existsSync(path.join(ROOT, 'docs', 'engine.js')), 'docs/engine.js больше не нужен');
 });
 
-test('efir.js в мок-Panorama: кнопка, окно, движок, поиск, хранилище', () => {
-  const built = buildFiles();
+test('страница памяти: синтаксис', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'docs', 'store.html'), 'utf8');
+  const m = /<script>([\s\S]*?)<\/script>/.exec(html);
+  assert.ok(m, 'в store.html нет <script>');
+  assert.doesNotThrow(() => new vm.Script(m[1], { filename: 'store.html' }));
+});
+
+test('efir.js в мок-Panorama: кнопка, окно, движок, поиск, избранное, подсказка про клик', () => {
+  const { built, P, api } = start();
   assert.ok(built.stations >= 500, `мало станций: ${built.stations}`);
-  const P = makePanorama();
-  const ctx = vm.createContext({ $: P.$, Date: P.Date });
-  vm.runInContext(built.script, ctx, { filename: 'efir.js' });
-  const api = ctx.__efir;
-  assert.ok(api, 'скрипт не выставил __efir');
   assert.equal(api.version, built.version);
   assert.equal(api.stations.length, built.stations);
 
@@ -69,58 +136,87 @@ test('efir.js в мок-Panorama: кнопка, окно, движок, поис
   assert.ok(!btn.BHasClass('EfirOn'));
   const store = P.hud.FindChild('EfirStore');
   assert.ok(store, 'панель хранилища не создана');
-  assert.match(store.urls[0], /^https:\/\/iselinnn\.github\.io\/deadlock\/store\.html\?v=/);
   assert.equal(store.style.visibility, 'collapse');
-  assert.ok(!P.hud.FindChildTraverse('EfirEngine'), 'движок создан раньше времени');
+  assert.equal(store.urls.length, 0, 'адрес хранилища задан до первого кадра');
+  P.advance(0.3);
+  assert.deepEqual(store.urls, [`${SITE}store.html?v=${built.version}`]);
+  assert.ok(!engineOf(P), 'движок создан раньше времени');
 
   // Открытие окна
-  P.esc.AddClass('ShowEscapeMenu');
-  btn.fire('onactivate');
-  const win = P.hud.FindChild('EfirRoot');
-  assert.ok(win, 'окно не создано');
-  assert.equal(win.style.visibility, 'visible');
-  assert.ok(win.BHasClass('EfirOpen'));
+  const { root, win, diag } = openWindow(P);
+  assert.equal(root.style.visibility, 'visible');
+  assert.ok(root.BHasClass('EfirOpen'));
   assert.equal(P.bg.attrs.hittest, 'false');
-  assert.equal(win.byClass('EfirRow').length, 60);
-  assert.ok(win.byClass('EfirMore').length === 1);
-  const cats = win.byClass('EfirCat');
+  assert.equal(root.byClass('EfirRow').length, 60);
+  assert.equal(root.byClass('EfirMore').length, 1);
+  const cats = root.byClass('EfirCat');
   assert.ok(cats.length >= 10, `категорий: ${cats.length}`);
   assert.equal(cats[0].byClass('EfirCatName')[0].text, 'Все станции');
-  assert.equal(cats[0].byClass('EfirCatCount')[0].text, String(built.stations));
   assert.ok(cats[0].BHasClass('EfirCatOn'));
-  assert.equal(win.byClass('EfirVolSlice').length, 20);
-  assert.equal(win.byClass('EfirVolFill')[0].style.width, '50%');
+  assert.equal(root.byClass('EfirVolSlice').length, 20);
+  assert.equal(root.byClass('EfirVolFill')[0].style.width, '50%');
 
-  // Движок создаётся при открытии и получает состояние после первого ответа
-  const eng = P.hud.FindChildTraverse('EfirEngine');
+  // Игра открывает только https: станции без https-потока скрыты с самого начала
+  const secure = api.stations
+    .filter((s) => s.streams.some((x) => /^https:/i.test(x.u) || /^https:/i.test(x.h || ''))).length;
+  assert.ok(secure >= 400 && secure < built.stations, `станций с https: ${secure} из ${built.stations}`);
+  assert.equal(cats[0].byClass('EfirCatCount')[0].text, String(secure));
+
+  // Движок: панель в полосе окна, размер из таблицы стилей; адрес задаётся через полсекунды
+  // и сразу несёт первую команду
+  const eng = engineOf(P);
   assert.ok(eng, 'движок не создан при открытии окна');
-  assert.ok(eng.parent.BHasClass('EfirScreen'), 'движок не внутри экрана окна');
-  assert.ok(win.byClass('EfirDiag')[0].text.startsWith('движок: boot'), win.byClass('EfirDiag')[0].text);
+  assert.ok(eng.parent.BHasClass('EfirScreen'), 'движок не внутри полосы окна');
+  assert.ok(eng.BHasClass('EfirEngine') && eng.hittest === true);
+  assert.equal(eng.style.width, undefined, 'размер панели движка задаёт только таблица стилей');
+  assert.equal(eng.style.height, undefined, 'размер панели движка задаёт только таблица стилей');
+  assert.ok(diag.text.includes('движок: страница грузится'), diag.text);
   assert.equal(eng.urls.length, 0, 'адрес задан до первого кадра');
   P.advance(0.6);
-  assert.ok(eng.urls[0].startsWith('data:text/html;charset=utf-8,'));
-  const page = decodeURIComponent(eng.urls[0].slice('data:text/html;charset=utf-8,'.length));
-  assert.ok(page.includes('<audio') && page.includes('https://iselinnn.github.io/deadlock/engine.js?v='));
-  assert.ok(page.length < 1200, `загрузочная страница слишком большая: ${page.length}`);
+  assert.equal(eng.urls.length, 1);
+  assert.ok(eng.urls[0].startsWith(`${SITE}engine.html?v=${built.version}#1.`), eng.urls[0].slice(0, 90));
+  assert.deepEqual(last(eng, 'engine'), { seq: 1, o: { k: '', u: [], v: 0.5, m: false, p: false } });
+
+  // Чужой заголовок до ответа страницы виден в строке диагностики
   P.title(eng, 'about:blank');
-  assert.ok(win.byClass('EfirDiag')[0].text.includes('about:blank×1'));
-  P.title(eng, 'EFIR' + JSON.stringify({ n: 1, k: '', s: 'idle', c: 'ma' }));
-  assert.equal(lastCommand(eng, 'E').p, false);
+  assert.ok(diag.text.includes('about:blank×1'), diag.text);
+
+  // Ответ страницы, который дошёл не целиком, ответом не считается, но в диагностике виден
+  const cut = 'EFIR{"n":1,"a":1,"b":"b1","q":"h","g":2';
+  P.title(eng, cut);
+  assert.ok(diag.text.includes('движок: страница грузится'), diag.text);
+  assert.ok(diag.text.includes(`ответ не разобран, знаков ${cut.length}×1`), diag.text);
+
+  // Первый ответ страницы: команда из адреса принята, слать больше нечего
+  const page = fakePage(P, 'b1');
+  page.say({ q: 'h' });
+  assert.equal(eng.urls.length, 1, 'состояние не менялось: вторая команда не нужна');
+  assert.ok(diag.text.includes(`страница ${PV}`), diag.text);
+  assert.ok(diag.text.includes('команд 1, принято 1 (h)'), diag.text);
+  assert.ok(diag.text.includes('звук: проверка, кликов 0'), diag.text);
+  assert.ok(diag.text.endsWith(`мод ${built.version}`), diag.text);
 
   // Станции без понятного игре потока скрыты, счётчик обновлён
   const hlsOnly = api.stations.filter((s) => s.streams.every((x) => x.c === 'h'));
   assert.ok(hlsOnly.length > 0 && hlsOnly.every((s) => !s.ok));
   const visible = api.stations.filter((s) => s.ok).length;
-  assert.equal(win.byClass('EfirCat')[0].byClass('EfirCatCount')[0].text, String(visible));
+  assert.ok(visible > 0 && visible <= secure);
+  assert.equal(root.byClass('EfirCat')[0].byClass('EfirCatCount')[0].text, String(visible));
 
-  // Клик по станции: команда движку, состояние, кнопка в меню
-  const rows = win.byClass('EfirRow');
+  // Клик по станции: команда под новым номером, только https-потоки, состояние, кнопка в меню
+  P.advance(0.5);
+  const rows = root.byClass('EfirRow');
   rows[0].byClass('EfirRowMain')[0].fire('onactivate');
-  const cmd = lastCommand(eng, 'E');
+  const play = last(eng, 'engine');
+  const cmd = play.o;
+  assert.equal(play.seq, 2);
   assert.equal(cmd.p, true);
   assert.equal(cmd.v, 0.5);
   assert.equal(cmd.m, false);
-  assert.ok(cmd.u.length >= 1 && cmd.u[0].u.startsWith('http'));
+  assert.ok(cmd.u.length >= 1);
+  for (const x of cmd.u) {
+    assert.ok(/^https:/.test(x.u) || /^https:/.test(x.h || ''), `в команде поток без https: ${x.u}`);
+  }
   assert.equal(api.state.on, true);
   assert.equal(api.state.last, cmd.k.split(':')[0]);
   assert.deepEqual([...api.state.rec], [api.state.last]);
@@ -128,74 +224,261 @@ test('efir.js в мок-Panorama: кнопка, окно, движок, поис
   assert.ok(rows[0].BHasClass('EfirRowOn'));
   assert.equal(api.statusText(), 'Подключение...');
 
-  // Движок отчитался: играет, есть название трека
+  // Страница отчиталась: играет, есть название трека
   const station = api.stations.find((s) => s.id === api.state.last);
-  P.title(eng, 'EFIR' + JSON.stringify({ n: 2, k: cmd.k, s: 'playing', t: 'Кино - Группа крови', c: 'ma' }));
+  page.say({ k: cmd.k, s: 'playing', t: 'Кино - Группа крови', g: 0 });
   assert.ok(btn.BHasClass('EfirLive'));
   assert.equal(btn.FindChildTraverse('EfirEscStation').text, station.name);
   assert.equal(api.statusText(), 'Кино - Группа крови');
-  assert.equal(win.byClass('EfirNowName')[0].text, station.name);
-  assert.equal(win.byClass('EfirNowStatus')[0].text, 'Кино - Группа крови');
+  assert.equal(root.byClass('EfirNowName')[0].text, station.name);
+  assert.equal(root.byClass('EfirNowStatus')[0].text, 'Кино - Группа крови');
+  assert.ok(root.byClass('EfirFooter')[0].BHasClass('EfirLive'));
+  assert.ok(diag.text.includes('звук: разрешён'), diag.text);
 
-  // Громкость и звук
+  // Громкость: команда уходит сразу, а частые команды склеиваются в одну, самую свежую
+  P.advance(0.3);
   api.setVol(30);
-  assert.equal(lastCommand(eng, 'E').v, 0.3);
-  assert.equal(win.byClass('EfirVolFill')[0].style.width, '30%');
-  assert.equal(win.byClass('EfirVolLabel')[0].text, '30%');
+  assert.equal(last(eng, 'engine').o.v, 0.3);
+  assert.equal(root.byClass('EfirVolFill')[0].style.width, '30%');
+  assert.equal(root.byClass('EfirVolLabel')[0].text, '30%');
+  const before = sent(eng, 'engine').length;
+  api.setVol(35);
+  api.setVol(40);
+  assert.equal(sent(eng, 'engine').length, before, 'частые команды должны подождать');
+  P.advance(0.2);
+  assert.equal(sent(eng, 'engine').length, before + 1);
+  assert.equal(last(eng, 'engine').o.v, 0.4);
+  page.say();
+  P.advance(0.3);
   api.toggleMute();
-  assert.equal(lastCommand(eng, 'E').m, true);
-  assert.equal(win.byClass('EfirVolLabel')[0].text, 'ВЫКЛ');
+  assert.equal(last(eng, 'engine').o.m, true);
+  assert.equal(root.byClass('EfirVolLabel')[0].text, 'ВЫКЛ');
+  P.advance(0.3);
   api.toggleMute();
+  assert.equal(last(eng, 'engine').o.m, false);
+  page.say();
 
   // Избранное
   rows[0].byClass('EfirStar')[0].fire('onactivate');
   assert.deepEqual([...api.state.fav], [station.id]);
   assert.ok(rows[0].BHasClass('EfirFav'));
-  assert.equal(win.byClass('EfirCat')[1].byClass('EfirCatCount')[0].text, '1');
+  assert.equal(root.byClass('EfirCat')[1].byClass('EfirCatCount')[0].text, '1');
 
   // Поиск: список пересобирается по опросу поля
-  const search = win.FindChildTraverse('EfirSearch');
+  const search = root.FindChildTraverse('EfirSearch');
   assert.ok(search);
   search.text = 'радио';
   P.advance(0.3);
-  const head = win.byClass('EfirListHead')[0];
-  assert.match(head.text, /^ПОИСК: \d+$/);
-  const found = win.byClass('EfirRow').length;
+  assert.match(root.byClass('EfirListHead')[0].text, /^ПОИСК: \d+$/);
+  const found = root.byClass('EfirRow').length;
   assert.ok(found > 0 && found < visible, `найдено ${found}`);
-  for (const name of win.byClass('EfirRowName').slice(0, 5)) {
+  for (const name of root.byClass('EfirRowName').slice(0, 5)) {
     assert.match(name.text.toLowerCase(), /радио|radio/);
   }
   search.text = '';
   P.advance(0.3);
-  assert.equal(win.byClass('EfirRow').length, 60);
+  assert.equal(root.byClass('EfirRow').length, 60);
 
-  // Закрытие по фону и по исчезновению меню Esc
-  win.FindChild('EfirBackdrop').fire('onactivate');
-  assert.equal(win.style.visibility, 'collapse');
+  // Закрытие по фону; при открытии мод сразу проверяет связь со страницей; закрытие вместе с меню Esc
+  root.FindChild('EfirBackdrop').fire('onactivate');
+  assert.equal(root.style.visibility, 'collapse');
   assert.equal(P.bg.attrs.hittest, 'true');
+  const pings = sent(eng, 'engine').length;
   btn.fire('onactivate');
-  assert.equal(win.style.visibility, 'visible');
+  assert.equal(root.style.visibility, 'visible');
+  assert.equal(sent(eng, 'engine').length, pings + 1, 'при открытии окна должна уйти проверочная команда');
+  page.say();
   P.esc.RemoveClass('ShowEscapeMenu');
   P.advance(1.0);
-  assert.equal(win.style.visibility, 'collapse');
+  assert.equal(root.style.visibility, 'collapse');
 
-  // Хранилище ответило после того, как игрок уже что-то менял: избранное сливается, громкость своя
-  P.title(store, 'EFIRS' + JSON.stringify({ t: 'data', n: 1, v: JSON.stringify({ v: 1, vol: 80, fav: ['nashe-radio'], rec: [], ts: 5 }) }));
-  assert.ok(api.state.fav.includes('nashe-radio') && api.state.fav.includes(station.id));
-  assert.equal(api.state.vol, 30);
-  const saved = lastCommand(store, 'S');
-  assert.equal(saved.vol, 30);
-  assert.ok(saved.fav.includes(station.id));
+  // Игра не даёт включить звук без клика: окно просит нажать на полосу
+  P.esc.AddClass('ShowEscapeMenu');
+  btn.fire('onactivate');
+  assert.ok(!win.BHasClass('EfirAsk'));
+  page.say({ g: 1, s: 'locked', e: 'autoplay', t: '' });
+  assert.ok(win.BHasClass('EfirAsk'));
+  assert.ok(root.byClass('EfirAskLabel')[0].text.includes('НАЖМИТЕ НА ЗЕЛЁНУЮ ПОЛОСУ'));
+  assert.ok(root.byClass('EfirFooter')[0].BHasClass('EfirHint'));
+  assert.ok(!btn.BHasClass('EfirLive'));
+  assert.equal(btn.FindChildTraverse('EfirEscStation').text, 'нужен клик в окне радио');
+  assert.match(api.statusText(), /^Нажмите на зелёную полосу/);
+  assert.ok(diag.text.includes('звук: нужен клик, кликов 0'), diag.text);
+
+  // Клик дошёл до страницы: подсказка уходит, клавиатура возвращается окну (иначе не работает Esc)
+  win.focused = false;
+  page.say({ g: 0, cl: 1, s: 'playing', e: '' });
+  assert.ok(!win.BHasClass('EfirAsk'));
+  assert.ok(!root.byClass('EfirFooter')[0].BHasClass('EfirHint'));
+  P.advance(0.1);
+  assert.equal(win.focused, true);
+  assert.equal(api.statusText(), 'В эфире');
+  assert.ok(diag.text.includes('звук: разрешён, кликов 1'), diag.text);
 
   // Стоп
+  P.advance(0.3);
   api.stop();
-  assert.equal(lastCommand(eng, 'E').p, false);
+  assert.equal(last(eng, 'engine').o.p, false);
   assert.ok(!btn.BHasClass('EfirOn'));
+  page.say({ k: '', s: 'idle' });
 
-  // Долгая работа без ошибок в колбэках
+  // Номера команд идут подряд и не повторяются: одинаковый адрес игра приняла бы за перезагрузку
+  const seqs = sent(eng, 'engine').map((x) => x.seq);
+  assert.deepEqual(seqs, seqs.map((_, i) => i + 1));
+  assert.equal(new Set(eng.urls).size, eng.urls.length);
+
+  // Окно закрыто, радио выключено: мод ничего не шлёт и не пересоздаёт
+  root.FindChild('EfirBackdrop').fire('onactivate');
   P.advance(120);
-  const bad = P.log.filter((l) => /ошибка|не создан|не удался|не прочитан/.test(l));
-  assert.deepEqual(bad, []);
+  assert.equal(engineOf(P), eng);
+  assert.equal(sent(eng, 'engine').length, seqs.length);
+  assert.deepEqual(P.log.filter((l) => BAD_LOG.test(l)), []);
+});
+
+test('efir.js: страница не грузится, не подтверждает команды, пропала или перезагрузилась', () => {
+  const { P, api } = start();
+  P.advance(1.0);
+  const { btn, root, diag } = openWindow(P);
+  const first = engineOf(P);
+
+  // Станцию выбрали, пока панель только создаётся: команда уедет в адресе страницы
+  const id = api.view()[0].id;
+  api.play(id);
+  assert.equal(first.urls.length, 0);
+  P.advance(0.6);
+  assert.equal(first.urls.length, 1);
+  const k = last(first, 'engine').o.k;
+  assert.equal(last(first, 'engine').o.p, true);
+  assert.equal(k.split(':')[0], id);
+  assert.match(api.statusText(), /^Загрузка страницы движка/);
+
+  // Ответа нет: пока страница грузится, новых адресов не шлём (они оборвали бы загрузку),
+  // а потом создаём панель заново
+  P.advance(17);
+  const second = engineOf(P);
+  assert.ok(second && second !== first && !first.IsValid(), 'панель движка не пересоздана');
+  assert.equal(first.urls.length, 1);
+  assert.equal(last(second, 'engine').seq, 2);
+  assert.equal(last(second, 'engine').o.k, k);
+  assert.equal(api.statusText(), 'Страница движка не загружается: нужен интернет и доступ к github.io');
+  assert.ok(root.byClass('EfirFooter')[0].BHasClass('EfirTrouble'));
+  assert.match(diag.text, /раньше: нет ответа \d+ с \(заголовков нет\)/);
+
+  // Вторая загрузка удалась
+  fakePage(P, 'b2').say({ q: 'h', k, s: 'playing', g: 0 });
+  assert.equal(api.statusText(), 'В эфире');
+  assert.ok(!root.byClass('EfirFooter')[0].BHasClass('EfirTrouble'));
+
+  // Команда без подтверждения: два повтора под новыми номерами, потом панель создаётся заново
+  P.advance(0.5);
+  api.setVol(70);
+  P.advance(20);
+  const third = engineOf(P);
+  assert.ok(third !== second && !second.IsValid(), 'панель не пересоздана после команд без ответа');
+  assert.deepEqual(sent(second, 'engine').map((x) => x.seq), [2, 3, 4, 5]);
+  assert.deepEqual(sent(second, 'engine').slice(1).map((x) => x.o.v), [0.7, 0.7, 0.7]);
+  assert.ok(diag.text.includes('команда 5 без ответа, принято 2'), diag.text);
+  assert.equal(last(third, 'engine').seq, 6);
+  fakePage(P, 'b3').say({ q: 'h', k, s: 'playing', g: 0 });
+
+  // Вместо страницы пришла пустая: панель создаётся заново
+  P.title(third, 'about:blank');
+  P.advance(2.1);
+  const fourth = engineOf(P);
+  assert.ok(fourth !== third && !third.IsValid(), 'панель не пересоздана после about:blank');
+  assert.ok(diag.text.includes('пустая страница вместо движка'), diag.text);
+  assert.equal(last(fourth, 'engine').seq, 7);
+  fakePage(P, 'b4').say({ q: 'h', k, s: 'playing', g: 0 });
+
+  // Страница перезагрузилась сама и команду не видела: состояние уходит ещё раз
+  P.advance(0.5);
+  const page = fakePage(P, 'b5');
+  page.say({ a: 0, q: '', k: '', s: 'idle' });
+  assert.equal(last(fourth, 'engine').seq, 8);
+  assert.equal(last(fourth, 'engine').o.k, k);
+  page.say({ k, s: 'playing', g: 0 });
+  assert.ok(btn.BHasClass('EfirLive'));
+
+  // Окно закрыто, радио играет, страница замолчала: проверяем связь, но панель не трогаем.
+  // У невидимой страницы таймеры редкие, и молчание ещё не значит, что звук пропал.
+  root.FindChild('EfirBackdrop').fire('onactivate');
+  P.advance(120);
+  assert.equal(engineOf(P), fourth);
+  assert.deepEqual(sent(fourth, 'engine').map((x) => x.seq), [7, 8, 9, 10, 11]);
+
+  // Окно открыли: теперь молчание в ответ на команды значит, что страницу надо создать заново
+  btn.fire('onactivate');
+  P.advance(20);
+  const fifth = engineOf(P);
+  assert.ok(fifth !== fourth && !fourth.IsValid(), 'панель не пересоздана при открытом окне');
+  assert.deepEqual(P.log.filter((l) => BAD_LOG.test(l)), []);
+});
+
+test('efir.js: долгая память через хеш адреса', () => {
+  const { built, P, api } = start();
+  P.advance(1.0);
+  const store = P.hud.FindChild('EfirStore');
+  assert.deepEqual(store.urls, [`${SITE}store.html?v=${built.version}`]);
+
+  // Страница отдала сохранённое по частям (длинный заголовок режется), а событие заголовка
+  // игра присылает дважды
+  const saved = JSON.stringify({ v: 1, vol: 80, muted: false, last: '', fav: ['nashe-radio', 'dfm'], rec: [], cat: 'all', auto: false, ts: 5 });
+  const msg = JSON.stringify({ t: 'data', v: saved, e: '', n: 7001, a: 0 });
+  const parts = [msg.slice(0, 40), msg.slice(40, 90), msg.slice(90)];
+  parts.forEach((part, i) => {
+    P.title(store, `EFIRC7001:${i}:${parts.length}:${part}`);
+    P.title(store, `EFIRC7001:${i}:${parts.length}:${part}`);
+  });
+  assert.equal(api.state.vol, 80);
+  assert.deepEqual([...api.state.fav], ['nashe-radio', 'dfm']);
+  assert.deepEqual(sent(store, 'store').map((x) => [x.seq, x.o.t]), [[1, 'set']]);
+  assert.equal(last(store, 'store').o.d.vol, 80);
+  P.title(store, 'EFIRS' + JSON.stringify({ t: 'saved', n: 7002, a: 1 }));
+  assert.equal(api.store.acked, 1);
+
+  // Игрок поменял громкость: через пару секунд уходит сохранение под новым номером
+  api.setVol(30);
+  P.advance(2.5);
+  assert.equal(last(store, 'store').seq, 2);
+  assert.equal(last(store, 'store').o.d.vol, 30);
+
+  // Подтверждения нет: три повтора, каждый под новым номером, и на этом всё
+  P.advance(60);
+  assert.deepEqual(sent(store, 'store').map((x) => x.seq), [1, 2, 3, 4, 5]);
+  assert.deepEqual(sent(store, 'store').slice(1).map((x) => x.o.d.vol), [30, 30, 30, 30]);
+  assert.equal(new Set(store.urls).size, store.urls.length);
+
+  // Состояние памяти видно в строке диагностики
+  const { diag } = openWindow(P);
+  assert.ok(diag.text.includes('память: не подтверждено 1/5'), diag.text);
+  P.title(store, 'EFIRS' + JSON.stringify({ t: 'saved', n: 7003, a: 5 }));
+  P.advance(0.3);
+  assert.ok(diag.text.includes('память: ок'), diag.text);
+  P.title(store, 'EFIRS' + JSON.stringify({ t: 'err', e: 'QuotaExceededError', n: 7004, a: 5 }));
+  P.advance(0.3);
+  assert.ok(diag.text.includes('память: сбой QuotaExceededError'), diag.text);
+  assert.deepEqual(P.log.filter((l) => BAD_LOG.test(l)), []);
+});
+
+test('efir.js: страница памяти молчит, игрок успел поменять настройки', () => {
+  const { P, api } = start();
+  P.advance(0.6);
+  const store = P.hud.FindChild('EfirStore');
+  api.toggleFav('dfm');
+  P.advance(60);
+  // Три просьбы прислать данные, сохранять вслепую нельзя: затёрли бы то, что там лежит
+  assert.deepEqual(sent(store, 'store').map((x) => [x.seq, x.o.t]), [[1, 'get'], [2, 'get'], [3, 'get']]);
+  assert.ok(!engineOf(P), 'пока радио выключено и окно закрыто, движок не нужен');
+
+  // Данные пришли поздно: избранное сливается, остальное остаётся как выбрал игрок
+  P.title(store, 'EFIRS' + JSON.stringify({ t: 'data', v: JSON.stringify({ v: 1, vol: 80, fav: ['nashe-radio'], rec: [], ts: 5 }), e: '', n: 9001, a: 3 }));
+  assert.deepEqual([...api.state.fav].sort(), ['dfm', 'nashe-radio']);
+  assert.equal(api.state.vol, 50);
+  const save = last(store, 'store');
+  assert.equal(save.seq, 4);
+  assert.equal(save.o.t, 'set');
+  assert.deepEqual([...save.o.d.fav].sort(), ['dfm', 'nashe-radio']);
+  assert.deepEqual(P.log.filter((l) => BAD_LOG.test(l)), []);
 });
 
 test('VPK: маркер в начале, имена файлов, ссылки из layout', () => {
@@ -211,7 +494,12 @@ test('VPK: маркер в начале, имена файлов, ссылки �
   assert.ok(layout.includes(Buffer.from('panorama/scripts/efir.vjs')), 'layout не ссылается на efir.vjs');
   const script = Buffer.from(files.find((f) => f.path === 'panorama/scripts/efir.vjs_c').data);
   assert.ok(script.includes(Buffer.from('"use strict"')));
-  for (const key of ['"__EFIR_CATALOG__"', '"__EFIR_ENGINE__"', '"__EFIR_BOOT__"', '"__EFIR_VERSION__"']) {
-    assert.ok(!script.includes(Buffer.from(key)), `заглушка ${key} не подставлена`);
+  assert.ok(script.includes(Buffer.from(`${SITE}`)), 'в скрипте нет адреса страницы движка');
+  for (const mark of ['"__EFIR_CATALOG__"', '"__EFIR_VERSION__"']) {
+    assert.ok(!script.includes(Buffer.from(mark)), `в скрипте осталась неподставленная заглушка ${mark}`);
+  }
+  const styles = Buffer.from(files.find((f) => f.path === 'panorama/styles/efir.vcss_c').data);
+  for (const name of ['.EfirScreen', '.EfirEngine', '.EfirAskLabel', '.EfirWindow.EfirAsk']) {
+    assert.ok(styles.includes(Buffer.from(name)), `в стилях нет ${name}`);
   }
 });
