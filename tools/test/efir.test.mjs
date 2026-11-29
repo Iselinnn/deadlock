@@ -158,7 +158,12 @@ test('efir.js в мок-Panorama: кнопка, окно, движок, поис
   assert.ok(cats.length >= 10, `категорий: ${cats.length}`);
   assert.equal(cats[0].byClass('EfirCatName')[0].text, 'Все станции');
   assert.ok(cats[0].BHasClass('EfirCatOn'));
-  assert.equal(root.byClass('EfirVolSlice').length, 20);
+  const volSlider = root.FindChildTraverse('EfirVolSlider');
+  assert.ok(volSlider, 'слайдер громкости не создан');
+  assert.equal(volSlider.direction, 'horizontal');
+  assert.equal(volSlider.min, 0);
+  assert.equal(volSlider.max, 100);
+  assert.equal(volSlider.value, 50);
   assert.equal(root.byClass('EfirVolFill')[0].style.width, '50%');
 
   // Игра открывает только https: станции без https-потока скрыты с самого начала
@@ -505,7 +510,7 @@ test('VPK: маркер в начале, имена файлов, ссылки �
     assert.ok(!script.includes(Buffer.from(mark)), `в скрипте осталась неподставленная заглушка ${mark}`);
   }
   const styles = Buffer.from(files.find((f) => f.path === 'panorama/styles/efir.vcss_c').data);
-  for (const name of ['.EfirScreen', '.EfirEngine', '.EfirAskLabel', '.EfirWindow.EfirAsk', '.EfirLang', '.EfirHdrBtn', '.EfirStepH', '.EfirStepV', '.EfirSubView', '.EfirBindRow', '.EfirEqDot']) {
+  for (const name of ['.EfirScreen', '.EfirEngine', '.EfirAskLabel', '.EfirWindow.EfirAsk', '.EfirLang', '.EfirHdrBtn', '.EfirStepH', '.EfirStepV', '.EfirVolHost', '.EfirVolSlider', '.EfirSubView', '.EfirBindRow', '.EfirBindPick', '.EfirEqDot', '.EfirEqSlider']) {
     assert.ok(styles.includes(Buffer.from(name)), `в стилях нет ${name}`);
   }
 });
@@ -632,20 +637,47 @@ test('efir.js: глобальные бинды (play/random/громкость) 
   assert.equal(root.FindChildTraverse('EfirBindsView').style.visibility, 'visible');
   assert.equal(root.byClass('EfirBody')[0].style.visibility, 'collapse');
 
-  // Захват клавиши через EfirBindCatcher и отмена по Esc
+  // Захват клавиши через EfirBindCatcher: фокус и видимость включаются только во время захвата, Esc отменяет
+  const catcher = root.FindChildTraverse('EfirBindCatcher');
   const playBindBtn = root.FindChildTraverse('EfirBind_play');
+  const randBindBtn = root.FindChildTraverse('EfirBind_random');
+  assert.equal(catcher.BAcceptsFocus(), false);
+  assert.equal(catcher.style.visibility, 'collapse');
   playBindBtn.fire('onactivate');
   assert.ok(playBindBtn.BHasClass('EfirBindWait'));
-  P.handlers.find((h) => h.panel === root.FindChildTraverse('EfirBindCatcher') && h.event === 'key:key_escape').fn();
+  assert.equal(catcher.BAcceptsFocus(), true);
+  assert.equal(catcher.style.visibility, 'visible');
+  assert.equal(catcher.focused, true);
+  P.handlers.find((h) => h.panel === catcher && h.event === 'key:key_escape').fn();
   assert.equal(playBindBtn.BHasClass('EfirBindWait'), false);
+  assert.equal(catcher.BAcceptsFocus(), false);
+  assert.equal(catcher.style.visibility, 'collapse');
 
   playBindBtn.fire('onactivate');
-  P.handlers.find((h) => h.panel === root.FindChildTraverse('EfirBindCatcher') && h.event === 'key:key_f8').fn();
+  P.handlers.find((h) => h.panel === catcher && h.event === 'key:key_f8').fn();
   assert.equal(api.state.binds.play, 'key_f8');
+  assert.equal(catcher.BAcceptsFocus(), false);
+
+  // Кнопки быстрого выбора в баннере захвата (включая Mouse 4)
+  randBindBtn.fire('onactivate');
+  root.FindChildTraverse('EfirBindPick_mouse_4').fire('onactivate');
+  assert.equal(api.state.binds.random, 'mouse_4');
+  assert.equal(catcher.BAcceptsFocus(), false);
 
   api.setBind('random', 'key_f9');
   api.setBind('volUp', 'key_pad_plus');
   api.setBind('volDown', 'key_pad_minus');
+
+  // Плавное перетаскивание ползунка громкости (значения до 1% через onvaluechanged и SliderValueChanged)
+  const volSlider = root.FindChildTraverse('EfirVolSlider');
+  volSlider.value = 37;
+  volSlider.fire('onvaluechanged');
+  assert.equal(api.state.vol, 37);
+  assert.equal(root.byClass('EfirVolFill')[0].style.width, '37%');
+  assert.equal(root.byClass('EfirVolLabel')[0].text, '37%');
+  volSlider.value = 50;
+  P.handlers.find((h) => h.panel === volSlider && h.event === 'SliderValueChanged').fn();
+  assert.equal(api.state.vol, 50);
 
   // Закрываем окно и жмём глобальные бинды ("" namespace)
   api.close();
@@ -677,11 +709,31 @@ test('efir.js: глобальные бинды (play/random/громкость) 
   assert.equal(api.state.on, true);
   search.BHasKeyFocus = () => false;
 
-  // Эквалайзер: вкладка, слайдеры, пресеты, пользовательский пресет и отправка в engine
+  // Эквалайзер: вкладка, вертикальные слайдеры (перетаскивание Preamp и полос), пресеты и отправка в engine
   eqBtn.fire('onactivate');
   assert.equal(root.FindChildTraverse('EfirEqView').style.visibility, 'visible');
   assert.equal(root.byClass('EfirEqCol').length, 11);
   assert.equal(root.byClass('EfirEqPreCol').length, 1);
+
+  const preSlider = root.FindChildTraverse('EfirPreSlider');
+  const eqBand2 = root.FindChildTraverse('EfirEqSlider2');
+  assert.equal(preSlider.direction, 'vertical');
+  assert.equal(preSlider.min, -12);
+  assert.equal(preSlider.max, 12);
+  assert.equal(eqBand2.direction, 'vertical');
+  assert.equal(eqBand2.min, -16);
+  assert.equal(eqBand2.max, 16);
+
+  preSlider.value = 6;
+  preSlider.fire('onvaluechanged');
+  assert.equal(api.state.eq.p, 6);
+  assert.equal(api.state.eq.on, true);
+  eqBand2.value = -10;
+  P.handlers.find((h) => h.panel === eqBand2 && h.event === 'SliderValueChanged').fn();
+  assert.equal(api.state.eq.b[2], -10);
+  api.resetEq();
+  assert.equal(preSlider.value, 0);
+  assert.equal(eqBand2.value, 0);
 
   assert.equal(api.desired().eq, undefined, 'когда EQ выключен, поле eq не должно лишний раз слаться');
   root.FindChildTraverse('EfirEqPreset_bass').fire('onactivate');

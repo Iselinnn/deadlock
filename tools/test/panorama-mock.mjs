@@ -13,12 +13,24 @@ export class Panel {
     this.urls = [];
     this.text = '';
     this.hittest = true;
+    this.acceptsFocus = false;
+    this.acceptsInput = true;
     this.visible = true;
     this.deleted = false;
+    this.min = 0;
+    this.max = 1;
+    this.value = 0;
+    this.direction = 'horizontal';
     if (parent) parent.children.push(this);
   }
 
   IsValid() { return !this.deleted; }
+  SetAcceptsFocus(v) { this.acceptsFocus = !!v; }
+  BAcceptsFocus() { return !!this.acceptsFocus; }
+  SetAcceptsInput(v) { this.acceptsInput = !!v; }
+  BAcceptsInput() { return !!this.acceptsInput; }
+  SetDirection(d) { this.direction = String(d || 'horizontal'); }
+  SetValueNoEvents(v) { this.value = Number(v); }
   AddClass(c) { this.classes.add(c); }
   RemoveClass(c) { this.classes.delete(c); }
   BHasClass(c) { return this.classes.has(c); }
@@ -101,7 +113,19 @@ export function makePanorama() {
   }
 
   const $ = {
-    CreatePanel(type, parent, id) { return new Panel(type, parent, id); },
+    CreatePanel(type, parent, id, props) {
+      const p = new Panel(type, parent, id);
+      if (props && typeof props === 'object') {
+        if (props.class) for (const c of String(props.class).split(' ')) if (c) p.AddClass(c);
+        if (props.acceptsfocus === 'true') p.SetAcceptsFocus(true);
+        if (props.acceptsinput === 'true') p.SetAcceptsInput(true);
+        if (props.direction) p.SetDirection(props.direction);
+        if (props.min !== undefined) p.min = Number(props.min);
+        if (props.max !== undefined) p.max = Number(props.max);
+        if (props.value !== undefined) p.value = Number(props.value);
+      }
+      return p;
+    },
     Schedule(sec, fn) { const id = ++seq; timers.push({ at: clock + sec, fn, id }); return id; },
     CancelScheduled(id) { const i = timers.findIndex((t) => t.id === id); if (i >= 0) timers.splice(i, 1); },
     GetContextPanel() { return hud; },

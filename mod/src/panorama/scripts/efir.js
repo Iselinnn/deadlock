@@ -49,8 +49,9 @@
             bindsTitle: "КЛАВИШИ УПРАВЛЕНИЯ",
             bindClearAll: "Сбросить бинды",
             bindNone: "Не назначено",
-            bindWait: "Нажмите клавишу... (Esc — отмена)",
-            bindNote: "Бинды работают через Panorama (надёжнее ставить на свободные F5–F12, NumPad или медиа-клавиши). При первом включении радио после входа в игру всё равно нужен 1 клик по зелёной полосе.",
+            bindWait: "Нажмите клавишу...",
+            bindPrompt: function (name) { return "Нажмите любую клавишу (или выберите ниже) для «" + name + "» · Esc — отмена"; },
+            bindNote: "Назначение работает нажатием клавиши с клавиатуры/мыши или кликом по кнопке быстрого выбора. При первом включении радио после входа в игру всё равно нужен 1 клик по зелёной полосе.",
             bPlayTitle: "Воспроизведение / Стоп",
             bPlayDesc: "Включает и выключает текущую станцию одной клавишей",
             bRandTitle: "Случайная станция",
@@ -149,8 +150,9 @@
             bindsTitle: "KEYBINDS",
             bindClearAll: "Reset Binds",
             bindNone: "Unbound",
-            bindWait: "Press a key... (Esc to cancel)",
-            bindNote: "Binds use Panorama global input (free keys like F5–F12, NumPad, or media keys work best). First audio playback in a session still requires 1 click on the green bar.",
+            bindWait: "Press a key...",
+            bindPrompt: function (name) { return "Press any key (or click a key below) for \"" + name + "\" · Esc to cancel"; },
+            bindNote: "Assign a bind by pressing a keyboard/mouse key or clicking a quick-pick button. First audio playback in a session still requires 1 click on the green bar.",
             bPlayTitle: "Play / Stop",
             bPlayDesc: "Toggle radio playback on the same key",
             bRandTitle: "Random station",
@@ -280,12 +282,13 @@
             key_slash: "/", key_backslash: "\\", key_minus: "-", key_equal: "=", key_backquote: "`",
             key_pad_plus: "Num +", key_pad_minus: "Num -", key_pad_multiply: "Num *",
             key_pad_divide: "Num /", key_pad_decimal: "Num .", key_pad_enter: "Num Enter",
+            mouse_4: "Mouse 4", mouse_5: "Mouse 5",
             key_media_play_pause: "Media Play/Pause", key_media_stop: "Media Stop",
             key_media_next_track: "Media Next", key_media_prev_track: "Media Prev",
             key_volume_up: "Media Vol +", key_volume_down: "Media Vol -", key_volume_mute: "Media Mute"
         };
         var i;
-        for (i = 1; i <= 12; i++) { map["key_f" + i] = "F" + i; }
+        for (i = 1; i <= 19; i++) { map["key_f" + i] = "F" + i; }
         for (i = 0; i <= 9; i++) {
             map["key_" + i] = String(i);
             map["key_pad_" + i] = "Num " + i;
@@ -294,6 +297,12 @@
         for (i = 0; i < az.length; i++) { map["key_" + az.charAt(i)] = az.charAt(i).toUpperCase(); }
         return map;
     })();
+    var QUICK_KEYS = [
+        "key_f5", "key_f6", "key_f7", "key_f8", "key_f9", "key_f10", "key_f11", "key_f12",
+        "key_pad_plus", "key_pad_minus", "key_pad_0",
+        "mouse_4", "mouse_5",
+        "key_media_play_pause", "key_media_next_track"
+    ];
 
     function clampInt(v, lo, hi, stepVal) {
         var n = Number(v);
@@ -543,7 +552,7 @@
 
     function absorb(o) {
         if (!o || typeof o !== "object") { return false; }
-        if (typeof o.vol === "number" && o.vol >= 0 && o.vol <= 100) { S.vol = Math.round(o.vol / 5) * 5; }
+        if (typeof o.vol === "number" && o.vol >= 0 && o.vol <= 100) { S.vol = Math.round(o.vol); }
         if (typeof o.muted === "boolean") { S.muted = o.muted; }
         if (typeof o.last === "string") { S.last = o.last; }
         S.fav = idList(o.fav, 500);
@@ -1166,8 +1175,10 @@
         play(st.id);
     }
 
-    function setVol(v) {
-        v = Math.max(0, Math.min(100, Math.round(v / 5) * 5));
+    function setVol(v, exact) {
+        var n = Number(v);
+        if (isNaN(n)) { return; }
+        v = Math.max(0, Math.min(100, exact ? Math.round(n) : Math.round(n / 5) * 5));
         if (v === S.vol && !S.muted) { return; }
         S.vol = v;
         S.muted = false;
@@ -1228,6 +1239,97 @@
     var boundGlobal = {};
     var catcherReady = false;
     var activePreset = "";
+    var syncingSliders = false;
+    var draggingSlider = null;
+
+    function allowFocus(p, flag) {
+        if (!valid(p)) { return; }
+        try { if (typeof p.SetAcceptsFocus === "function") { p.SetAcceptsFocus(!!flag); } } catch (e) {}
+        try { if (typeof p.SetAcceptsInput === "function") { p.SetAcceptsInput(!!flag); } } catch (e2) {}
+    }
+
+    function hideBindCatcher() {
+        if (!valid(ui.bindCatcher)) { return; }
+        try { ui.bindCatcher.style.visibility = "collapse"; } catch (e1) {}
+        try { ui.bindCatcher.hittest = false; } catch (e2) {}
+        allowFocus(ui.bindCatcher, false);
+    }
+
+    function syncCaptureFocus(expectAction) {
+        if (!alive() || !isOpen || viewMode !== "binds" || capturing !== expectAction) { return; }
+        if (!valid(ui.bindCatcher)) { return; }
+        allowFocus(ui.bindCatcher, true);
+        try { ui.bindCatcher.SetFocus(); } catch (e) {}
+    }
+
+    function sliderRatio(sl) {
+        if (!valid(sl)) { return 0; }
+        var lo = Number(sl.min);
+        var hi = Number(sl.max);
+        var v = Number(sl.value);
+        if (isNaN(lo)) { lo = 0; }
+        if (isNaN(hi) || hi === lo) { hi = lo + 1; }
+        if (isNaN(v)) { return 0; }
+        return Math.max(0, Math.min(1, (v - lo) / (hi - lo)));
+    }
+
+    function setSlider(sl, v) {
+        if (!valid(sl) || sl === draggingSlider) { return; }
+        syncingSliders = true;
+        try {
+            if (typeof sl.SetValueNoEvents === "function") {
+                sl.SetValueNoEvents(v);
+            } else {
+                sl.value = v;
+            }
+        } catch (e) {
+            try { sl.value = v; } catch (e2) {}
+        } finally {
+            syncingSliders = false;
+        }
+    }
+
+    function bindSlider(sl, fn) {
+        if (!valid(sl)) { return; }
+        function fire() {
+            if (!alive() || syncingSliders) { return; }
+            draggingSlider = sl;
+            try { fn(sliderRatio(sl)); } catch (e) { log("слайдер: " + e); }
+            finally { draggingSlider = null; }
+        }
+        on(sl, "onvaluechanged", fire);
+        try {
+            if (typeof $.RegisterEventHandler === "function") {
+                $.RegisterEventHandler("SliderValueChanged", sl, function () { fire(); });
+            }
+        } catch (e) {}
+    }
+
+    function makeSlider(parent, id, clsName, dir, minVal, maxVal, curVal, fn) {
+        var sl = null;
+        try {
+            sl = $.CreatePanel("Slider", parent, id || "", {
+                direction: dir,
+                min: String(minVal),
+                max: String(maxVal),
+                value: String(curVal)
+            });
+            if (clsName) {
+                var a = clsName.split(" ");
+                for (var i = 0; i < a.length; i++) {
+                    if (a[i]) { sl.AddClass(a[i]); }
+                }
+            }
+            if (typeof sl.SetDirection === "function") { sl.SetDirection(dir); }
+            try { sl.min = minVal; } catch (e1) {}
+            try { sl.max = maxVal; } catch (e2) {}
+            setSlider(sl, curVal);
+            bindSlider(sl, fn);
+        } catch (e3) {
+            log("слайдер: " + e3);
+        }
+        return sl;
+    }
 
     function isFocused(p) {
         try { return valid(p) && typeof p.BHasKeyFocus === "function" && p.BHasKeyFocus(); } catch (e) { return false; }
@@ -1294,7 +1396,7 @@
         ensureGlobalKey(S.binds[action]);
         changed();
         refreshBinds();
-        try { if (isOpen && valid(ui.win)) { ui.win.SetFocus(); } } catch (e) {}
+        try { if (isOpen && valid(ui.win)) { allowFocus(ui.win, true); ui.win.SetFocus(); } } catch (e) {}
     }
 
     function startCapture(action) {
@@ -1302,14 +1404,16 @@
         ensureBindCatcher();
         capturing = action;
         refreshBinds();
-        try { if (valid(ui.bindCatcher)) { ui.bindCatcher.SetFocus(); } } catch (e) {}
+        syncCaptureFocus(action);
+        later(0.03, function () { syncCaptureFocus(action); });
+        later(0.12, function () { syncCaptureFocus(action); });
     }
 
     function cancelCapture() {
         if (!capturing) { return; }
         capturing = "";
         refreshBinds();
-        try { if (isOpen && valid(ui.win)) { ui.win.SetFocus(); } } catch (e) {}
+        try { if (isOpen && valid(ui.win)) { allowFocus(ui.win, true); ui.win.SetFocus(); } } catch (e) {}
     }
 
     function clearBinds() {
@@ -1332,14 +1436,18 @@
     }
 
     function setEqPreamp(db) {
-        S.eq.p = clampInt(db, -12, 12, 2);
+        var v = clampInt(db, -12, 12, 2);
+        if (v === S.eq.p && S.eq.on) { return; }
+        S.eq.p = v;
         S.eq.on = true;
         eqChanged(true);
     }
 
     function setEqBand(idx, db) {
         if (idx < 0 || idx >= 11) { return; }
-        S.eq.b[idx] = clampInt(db, -16, 16, 2);
+        var v = clampInt(db, -16, 16, 2);
+        if (v === S.eq.b[idx] && S.eq.on) { return; }
+        S.eq.b[idx] = v;
         S.eq.on = true;
         eqChanged(true);
     }
@@ -1398,7 +1506,10 @@
     function setView(mode) {
         if (mode !== "radio" && mode !== "binds" && mode !== "eq") { mode = "radio"; }
         if (mode !== "radio" && viewMode === mode) { mode = "radio"; }
-        if (mode !== "binds" && capturing) { capturing = ""; }
+        if (mode !== "binds" && capturing) {
+            capturing = "";
+            hideBindCatcher();
+        }
         viewMode = mode;
         refreshView();
     }
@@ -1706,7 +1817,9 @@
 
     function refreshVol() {
         if (!valid(ui.root)) { return; }
-        try { ui.volFill.style.width = (S.muted ? 0 : S.vol) + "%"; } catch (e) {}
+        var shownVol = S.muted ? 0 : S.vol;
+        try { ui.volFill.style.width = shownVol + "%"; } catch (e) {}
+        setSlider(ui.volSlider, shownVol);
         text(ui.volLabel, S.muted ? tr("muted") : S.vol + "%");
         cls(ui.vol, "EfirMuted", S.muted || S.vol === 0);
     }
@@ -1721,7 +1834,7 @@
         try { ui.eqView.style.visibility = showEq ? "visible" : "collapse"; } catch (e3) {}
         cls(ui.bindsBtn, "EfirHdrBtnOn", showBinds);
         cls(ui.eqBtn, "EfirHdrBtnOn", showEq);
-        if (showBinds) { refreshBinds(); }
+        if (showBinds) { refreshBinds(); } else { hideBindCatcher(); }
         if (showEq) { refreshEq(); }
     }
 
@@ -1731,16 +1844,29 @@
         text(ui.bindsBackLabel, tr("backStations"));
         text(ui.bindsClearLabel, tr("bindClearAll"));
         text(ui.bindNote, tr("bindNote"));
+        var capTitle = "";
         for (var i = 0; i < BIND_ACTIONS.length; i++) {
             var a = BIND_ACTIONS[i];
             var row = ui.bindRows[a.id];
             if (!row) { continue; }
-            text(row.title, tr(a.titleKey));
+            var titleStr = tr(a.titleKey);
+            text(row.title, titleStr);
             text(row.desc, tr(a.descKey));
             var wait = capturing === a.id;
+            if (wait) { capTitle = titleStr; }
             var k = S.binds[a.id];
             text(row.keyLabel, wait ? tr("bindWait") : (k && KEYS[k] ? KEYS[k] : tr("bindNone")));
             cls(row.keyBtn, "EfirBindWait", wait);
+        }
+        if (valid(ui.bindCatcher)) {
+            if (capturing) {
+                try { ui.bindCatcher.style.visibility = "visible"; } catch (ec1) {}
+                try { ui.bindCatcher.hittest = true; } catch (ec2) {}
+                allowFocus(ui.bindCatcher, true);
+                text(ui.bindPrompt, tr("bindPrompt", capTitle));
+            } else {
+                hideBindCatcher();
+            }
         }
     }
 
@@ -1818,12 +1944,14 @@
             text(ui.eqPre.val, (pVal > 0 ? "+" : "") + pVal);
             text(ui.eqPre.hz, tr("eqPre"));
             setTrackSlider(ui.eqPre, (12 - pVal) / 2, 6, 13, 7);
+            setSlider(ui.eqPre.sl, pVal);
         }
         for (i = 0; i < 11; i++) {
             var col = ui.eqCols[i];
             var db = S.eq.b[i] | 0;
             text(col.val, (db > 0 ? "+" : "") + db);
             setTrackSlider(col, (16 - db) / 2, 8, 10, 5);
+            setSlider(col.sl, db);
         }
         for (i = 0; i < EQ_PRESETS.length; i++) {
             var pr = EQ_PRESETS[i];
@@ -1906,22 +2034,37 @@
         root.style.visibility = "collapse";
         root.hittest = true;
 
+        function handleCancel() {
+            if (!alive()) { return; }
+            if (capturing) { cancelCapture(); return; }
+            close();
+        }
+
         var back = mk("Panel", root, "EfirBackdrop", "EfirBackdrop");
         back.hittest = true;
         on(back, "onactivate", close);
-        on(back, "oncancel", close);
+        on(back, "oncancel", handleCancel);
 
-        var win = mk("Panel", root, "EfirWindow", "EfirWindow");
+        var win = $.CreatePanel("Panel", root, "EfirWindow", {
+            acceptsfocus: "true",
+            acceptsinput: "true",
+            tabindex: "0"
+        });
+        win.AddClass("EfirWindow");
         win.hittest = true;
-        try { win.canfocus = true; } catch (e) {}
+        allowFocus(win, true);
         on(win, "onactivate", function () {
+            if (capturing && valid(ui.bindCatcher)) {
+                syncCaptureFocus(capturing);
+                return;
+            }
             try { win.SetFocus(); } catch (e) {}
         });
-        on(win, "oncancel", close);
-        on(root, "oncancel", close);
+        on(win, "oncancel", handleCancel);
+        on(root, "oncancel", handleCancel);
         try {
-            $.RegisterEventHandler("Cancelled", win, function () { if (alive()) { close(); } });
-            $.RegisterEventHandler("Cancelled", root, function () { if (alive()) { close(); } });
+            $.RegisterEventHandler("Cancelled", win, handleCancel);
+            $.RegisterEventHandler("Cancelled", root, handleCancel);
         } catch (e2) {}
         try {
             if (typeof $.RegisterKeyBind === "function") {
@@ -1955,7 +2098,7 @@
             search = $.CreatePanel("TextEntry", searchBox, "EfirSearch");
             search.AddClass("EfirSearch");
             try { search.SetMaxChars(40); } catch (e4) {}
-            on(search, "oncancel", close);
+            on(search, "oncancel", handleCancel);
             on(search, "ontextentrychange", onSearch);
             hint = mk("Label", searchBox, "", "EfirSearchHint");
             hint.hittest = false;
@@ -1980,12 +2123,37 @@
         // Подокно биндов
         var bindsView = mk("Panel", win, "EfirBindsView", "EfirSubView");
         bindsView.style.visibility = "collapse";
-        var bindCatcher = mk("Panel", bindsView, "EfirBindCatcher", "EfirBindCatcher");
-        try { bindCatcher.canfocus = true; } catch (ec) {}
+        on(bindsView, "onactivate", function () {
+            if (capturing) { syncCaptureFocus(capturing); }
+        });
         var bindsTop = mk("Panel", bindsView, "", "EfirSubTop");
         var bindsTitle = mk("Label", bindsTop, "", "EfirSubTitle");
         mk("Panel", bindsTop, "", "EfirSpacer");
         var bindsBack = textButton(bindsTop, "EfirSubBack", "", function () { setView("radio"); });
+        var bindCatcher = $.CreatePanel("Panel", bindsView, "EfirBindCatcher", {
+            acceptsfocus: "true",
+            acceptsinput: "true",
+            tabindex: "0"
+        });
+        bindCatcher.AddClass("EfirBindCatcher");
+        bindCatcher.style.visibility = "collapse";
+        bindCatcher.hittest = false;
+        allowFocus(bindCatcher, false);
+        on(bindCatcher, "onactivate", function () {
+            if (capturing) { syncCaptureFocus(capturing); }
+        });
+        var bindPrompt = mk("Label", bindCatcher, "EfirBindPrompt", "EfirBindPrompt");
+        var bindQuick = mk("Panel", bindCatcher, "EfirBindQuick", "EfirBindQuick");
+        for (var qi = 0; qi < QUICK_KEYS.length; qi++) {
+            (function (qk) {
+                var qb = mk("Button", bindQuick, "EfirBindPick_" + qk, "EfirBindPick");
+                var ql = mk("Label", qb, "", "EfirBindPickLabel");
+                text(ql, KEYS[qk] || qk);
+                on(qb, "onactivate", function () {
+                    if (capturing) { setBind(capturing, qk); }
+                });
+            })(QUICK_KEYS[qi]);
+        }
         var bindsList = mk("Panel", bindsView, "", "EfirBindsList");
         var bindRows = {};
         for (var bi = 0; bi < BIND_ACTIONS.length; bi++) {
@@ -2026,7 +2194,7 @@
         var eqBack = textButton(eqTop, "EfirSubBack", "", function () { setView("radio"); });
 
         var eqGraph = mk("Panel", eqView, "", "EfirEqGraph");
-        function makeEqColumn(parent, clsName, slicesCount, stepVal, maxDb, isEdge, onPick, onResetCol) {
+        function makeEqColumn(parent, clsName, colId, stepVal, maxDb, curDb, isEdge, onPick, onResetCol) {
             var col = mk("Panel", parent, "", clsName + (isEdge ? " EfirEqColEdge" : ""));
             var val = mk("Label", col, "", "EfirEqVal");
             var box = mk("Panel", col, "", "EfirEqTrackBox");
@@ -2036,19 +2204,16 @@
             fill.hittest = false;
             var dot = mk("Panel", box, "", "EfirEqDot");
             dot.hittest = false;
-            var slicesBox = mk("Panel", box, "", "EfirEqSlices");
-            for (var si = 0; si < slicesCount; si++) {
-                (function (dbVal) {
-                    var sl = mk("Panel", slicesBox, "", "EfirEqSlice");
-                    on(sl, "onactivate", function () { onPick(dbVal); });
-                })(maxDb - si * stepVal);
-            }
+            var sl = makeSlider(box, colId, "EfirEqSlider", "vertical", -maxDb, maxDb, curDb, function (r) {
+                var rawDb = -maxDb + r * (2 * maxDb);
+                onPick(clampInt(rawDb, -maxDb, maxDb, stepVal));
+            });
             var hzBtn = mk("Button", col, "", "EfirEqHzBtn");
             var hz = mk("Label", hzBtn, "", "EfirEqHz");
             on(hzBtn, "onactivate", onResetCol);
-            return { val: val, fill: fill, dot: dot, hz: hz };
+            return { val: val, fill: fill, dot: dot, sl: sl, hz: hz };
         }
-        var eqPre = makeEqColumn(eqGraph, "EfirEqPreCol", 13, 2, 12, false, setEqPreamp, function () { setEqPreamp(0); });
+        var eqPre = makeEqColumn(eqGraph, "EfirEqPreCol", "EfirPreSlider", 2, 12, S.eq.p, false, setEqPreamp, function () { setEqPreamp(0); });
         var eqScale = mk("Panel", eqGraph, "", "EfirEqScale");
         var scaleVals = ["+16", "+8", "0", "-8", "-16"];
         for (var sci = 0; sci < scaleVals.length; sci++) {
@@ -2058,7 +2223,7 @@
         var eqCols = [];
         for (var ci = 0; ci < 11; ci++) {
             (function (bandIdx) {
-                var cUi = makeEqColumn(eqColsPanel, "EfirEqCol", 17, 2, 16, bandIdx === 0 || bandIdx === 10,
+                var cUi = makeEqColumn(eqColsPanel, "EfirEqCol", "EfirEqSlider" + bandIdx, 2, 16, S.eq.b[bandIdx], bandIdx === 0 || bandIdx === 10,
                     function (db) { setEqBand(bandIdx, db); },
                     function () { setEqBand(bandIdx, 0); });
                 text(cUi.hz, EQ_HZ[bandIdx]);
@@ -2103,15 +2268,14 @@
         var vol = mk("Panel", foot, "", "EfirVol");
         iconButton(vol, "EfirMute", "EfirMuteIcon", toggleMute);
         stepButton(vol, false, function () { setVol((S.muted ? 0 : S.vol) - 5); });
-        var track = mk("Panel", vol, "", "EfirVolTrack");
+        var volHost = mk("Panel", vol, "", "EfirVolHost");
+        var track = mk("Panel", volHost, "", "EfirVolTrack");
+        track.hittest = false;
         var volFill = mk("Panel", track, "", "EfirVolFill");
-        var slices = mk("Panel", track, "", "EfirVolSlices");
-        for (var i = 0; i < 20; i++) {
-            (function (n) {
-                var s = mk("Panel", slices, "", "EfirVolSlice");
-                on(s, "onactivate", function () { setVol((n + 1) * 5); });
-            })(i);
-        }
+        volFill.hittest = false;
+        var volSlider = makeSlider(volHost, "EfirVolSlider", "EfirVolSlider", "horizontal", 0, 100, S.muted ? 0 : S.vol, function (r) {
+            setVol(Math.round(r * 100), true);
+        });
         stepButton(vol, true, function () { setVol((S.muted ? 0 : S.vol) + 5); });
         var volLabel = mk("Label", vol, "", "EfirVolLabel");
 
@@ -2131,6 +2295,7 @@
         ui.cats = catsPanel;
         ui.bindsView = bindsView;
         ui.bindCatcher = bindCatcher;
+        ui.bindPrompt = bindPrompt;
         ui.bindsTitle = bindsTitle;
         ui.bindsBackLabel = bindsBack.label;
         ui.bindsClearLabel = bindsClear.label;
@@ -2165,6 +2330,7 @@
         ui.randomLabel = randBtn.label;
         ui.vol = vol;
         ui.volFill = volFill;
+        ui.volSlider = volSlider;
         ui.volLabel = volLabel;
 
         refreshAll();
@@ -2249,6 +2415,7 @@
         if (!isOpen) { return; }
         isOpen = false;
         capturing = "";
+        hideBindCatcher();
         if (valid(ui.root)) {
             ui.root.style.visibility = "collapse";
             ui.root.RemoveClass("EfirOpen");
