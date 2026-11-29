@@ -194,7 +194,7 @@ function Get-InstalledEfir {
 
 # ---------- удаление ----------
 
-Write-Host 'Эфир: удаление радио для Deadlock'
+Write-Host 'DL Radio: удаление радио для Deadlock'
 Write-Host ''
 
 # 1. Папка игры.

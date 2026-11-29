@@ -180,6 +180,9 @@
                 ok: true
             };
             st.hay = norm(st.name + " " + st.city + " " + st.id.replace(/-/g, " "));
+            if (st.hay.indexOf("cyberpunk") >= 0) { st.hay += " киберпанк"; }
+            if (st.hay.indexOf("gta vi") >= 0) { st.hay += " gta 6 гта 6 гта"; }
+            else if (st.hay.indexOf("gta") >= 0) { st.hay += " гта"; }
             STATIONS.push(st);
             BY_ID[st.id] = st;
         }
@@ -1176,7 +1179,7 @@
             cls(ui.win, "EfirAsk", ask);
             nudge();
         }
-        text(ui.nowName, st ? st.name : "Эфир");
+        text(ui.nowName, st ? st.name : "DL Radio");
         text(ui.nowStatus, statusText());
         text(ui.diag, DIAG_HINT + diagText());
         cls(ui.foot, "EfirOn", S.on && !!st);
@@ -1258,7 +1261,7 @@
 
         // Шапка
         var head = mk("Panel", win, "", "EfirHeader");
-        text(mk("Label", head, "", "EfirTitle"), "ЭФИР");
+        text(mk("Label", head, "", "EfirTitle"), "DL Radio");
         var sub = mk("Label", head, "", "EfirSubtitle");
         mk("Panel", head, "", "EfirSpacer");
         var searchBox = mk("Panel", head, "", "EfirSearchBox");
@@ -1462,7 +1465,7 @@
         mk("Panel", eq, "", "EfirEqBar EfirEqA");
         mk("Panel", eq, "", "EfirEqBar EfirEqB");
         mk("Panel", eq, "", "EfirEqBar EfirEqC");
-        text(mk("Label", btn, "EfirEscLabel", "menuButtonLabel EfirEscLabel"), "РАДИО");
+        text(mk("Label", btn, "EfirEscLabel", "menuButtonLabel EfirEscLabel"), "DL Radio");
         var station = mk("Label", btn, "EfirEscStation", "EfirEscStation");
         on(btn, "onactivate", function () {
             if (isOpen) { close(); } else { open(); }
@@ -1476,7 +1479,7 @@
         ui.esc = btn;
         ui.escStation = station;
         refreshNow();
-        log("пункт «РАДИО» добавлен в меню");
+        log("пункт «DL Radio» добавлен в меню");
     }
 
     function escLoop() {

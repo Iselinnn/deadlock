@@ -83,6 +83,7 @@ test('каталог сжимается в формат efir.js', () => {
         { url: 'https://a/1.mp3', codec: 'mp3', bitrate: 128, titles: 'icy', metaint: 16000 },
         { url: 'http://a/2.aac', codec: 'aac', bitrate: 64, titles: 'status', statusUrl: 'http://a/status-json.xsl', mount: '/2.aac', httpUrl: 'http://a/2b.aac' },
         { url: 'https://a/3.m3u8', codec: 'hls', bitrate: 0, titles: 'none' },
+        { url: 'https://a/4.json', codec: 'playlist', bitrate: 192, titles: 'none' },
       ] },
       { id: 'b', name: 'B', genres: ['rock'], streams: [] },
       { id: 'a', name: 'dup', genres: [], streams: [{ url: 'x', codec: 'mp3' }] },
@@ -93,6 +94,7 @@ test('каталог сжимается в формат efir.js', () => {
     ['https://a/1.mp3', 'm', 128, 'i', 16000],
     ['http://a/2.aac', 'a', 64, 's', 'http://a/status-json.xsl', '/2.aac', 'http://a/2b.aac'],
     ['https://a/3.m3u8', 'h'],
+    ['https://a/4.json', 'l', 192],
   ]]]);
 });
 
@@ -130,9 +132,9 @@ test('efir.js в мок-Panorama: кнопка, окно, движок, поис
   // Кнопка в меню Esc и панель долгой памяти появляются сами
   P.advance(0.6);
   const btn = P.row.FindChild('EfirEscBtn');
-  assert.ok(btn, 'кнопка РАДИО не добавлена в SettingsRow');
+  assert.ok(btn, 'кнопка DL Radio не добавлена в SettingsRow');
   assert.ok(btn.BHasClass('nav_menu_item') && btn.BHasClass('minor') && btn.BHasClass('EfirEscBtn'));
-  assert.equal(btn.FindChildTraverse('EfirEscLabel').text, 'РАДИО');
+  assert.equal(btn.FindChildTraverse('EfirEscLabel').text, 'DL Radio');
   assert.ok(!btn.BHasClass('EfirOn'));
   const store = P.hud.FindChild('EfirStore');
   assert.ok(store, 'панель хранилища не создана');
@@ -144,6 +146,8 @@ test('efir.js в мок-Panorama: кнопка, окно, движок, поис
 
   // Открытие окна
   const { root, win, diag } = openWindow(P);
+  assert.equal(root.byClass('EfirTitle')[0].text, 'DL Radio');
+  assert.equal(root.byClass('EfirNowName')[0].text, 'DL Radio');
   assert.equal(root.style.visibility, 'visible');
   assert.ok(root.BHasClass('EfirOpen'));
   assert.equal(P.bg.attrs.hittest, 'false');
@@ -267,6 +271,7 @@ test('efir.js в мок-Panorama: кнопка, окно, движок, поис
   // Поиск: список пересобирается по опросу поля
   const search = root.FindChildTraverse('EfirSearch');
   assert.ok(search);
+  // Киберпанк и GTA VI доступны только в тесте ниже; возвращаем поиск как был
   search.text = 'радио';
   P.advance(0.3);
   assert.match(root.byClass('EfirListHead')[0].text, /^ПОИСК: \d+$/);
@@ -502,4 +507,38 @@ test('VPK: маркер в начале, имена файлов, ссылки �
   for (const name of ['.EfirScreen', '.EfirEngine', '.EfirAskLabel', '.EfirWindow.EfirAsk']) {
     assert.ok(styles.includes(Buffer.from(name)), `в стилях нет ${name}`);
   }
+});
+
+test('efir.js: Cyberpunk 2077 и GTA VI в категории Саундтреки и игры и в поиске', () => {
+  const { P, api } = start();
+  P.advance(1.0);
+  const { root } = openWindow(P);
+  const eng = engineOf(P);
+  P.advance(0.6);
+  P.title(eng, 'EFIR' + JSON.stringify({
+    n: 1, a: 1, b: 'b1', q: 'h', g: 0, cl: 0,
+    k: '', s: 'idle', i: 0, h: 0, t: '', e: '', w: 0, c: 'maopfhl', x: 0,
+    d: 'cr126', pv: PV,
+  }));
+
+  const search = root.FindChildTraverse('EfirSearch');
+  search.text = 'киберпанк';
+  P.advance(0.3);
+  const cpNames = root.byClass('EfirRowName').map((x) => x.text);
+  assert.ok(cpNames.some((n) => n.includes('Morro Rock')), 'нет Morro Rock по запросу киберпанк');
+  assert.ok(cpNames.some((n) => n.includes('Sprawl FM')), 'нет Sprawl FM по запросу киберпанк');
+
+  search.text = 'гта 6';
+  P.advance(0.3);
+  const gtaNames = root.byClass('EfirRowName').map((x) => x.text);
+  assert.ok(gtaNames.some((n) => n.includes('Flash FM')), 'нет Flash FM по запросу гта 6');
+
+  search.text = '';
+  P.advance(0.3);
+  const soundtrackCat = api.cats().find((c) => c.title === 'Саундтреки и игры');
+  assert.ok(soundtrackCat, 'нет категории Саундтреки и игры');
+  api.setCat(soundtrackCat.id);
+  const viewNames = api.view().map((s) => s.name);
+  assert.ok(viewNames.some((n) => n.includes('[Cyberpunk 2077]')), 'Cyberpunk 2077 не попал в Саундтреки и игры');
+  assert.ok(viewNames.some((n) => n.includes('[GTA VI]')), 'GTA VI не попал в Саундтреки и игры');
 });

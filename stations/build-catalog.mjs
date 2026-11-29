@@ -1438,7 +1438,7 @@ function classifyStation(id, members, streams) {
   icy.flush();
   for (const m of members) for (const g of m.rrGenres || []) if (RR_GENRE[g]) add(RR_GENRE[g], 2);
   if (an.brand && an.brand.genres.length) { add(an.brand.genres[0], 1.5); if (an.brand.genres[1]) add(an.brand.genres[1], 0.6); }
-  if (streams.some((s) => /(^|\.)gtaradio\.net$/.test(hostOf(s.url)))) add('soundtrack', 3);
+  if (streams.some((s) => /(^|\.)gtaradio\.net$/.test(hostOf(s.url)) || (/(^|\.)turbo-stream\.ru$/.test(hostOf(s.url)) && /\/gta-/.test(s.url)))) add('soundtrack', 3);
   const ranked = Object.entries(sc).filter(([, v]) => v >= 0.7).sort((a, b) => b[1] - a[1] || GENRE_PRIO.indexOf(a[0]) - GENRE_PRIO.indexOf(b[0]));
   if (ranked.length) {
     const out = [ranked[0][0]];

@@ -13,15 +13,58 @@ const skip = browserPath() ? false : 'не задан EFIR_BROWSER';
 const SHOTS = process.env.EFIR_SHOTS || '';
 const IDLE = { k: '', u: [], v: 0.5, m: false, p: false };
 
+function silentTsSegment() {
+  const frame = Buffer.from('fff1508001bffc211004608c1c', 'hex');
+  const frames = Buffer.concat(Array.from({ length: 86 }, () => frame));
+  const pes = Buffer.concat([Buffer.from('000001c000008080052100010001', 'hex'), frames]);
+  const pkts = [];
+  let cc = 0;
+  for (let off = 0; off < pes.length; ) {
+    const pkt = Buffer.alloc(188, 0xff);
+    pkt[0] = 0x47;
+    pkt[1] = off === 0 ? 0x41 : 0x01;
+    pkt[2] = 0x00;
+    const rem = pes.length - off;
+    if (rem >= 184) {
+      pkt[3] = 0x10 | (cc++ & 0x0f);
+      pes.copy(pkt, 4, off, off + 184);
+      off += 184;
+    } else {
+      const pad = 184 - rem;
+      pkt[3] = 0x30 | (cc++ & 0x0f);
+      pkt[4] = pad - 1;
+      if (pad > 1) pkt[5] = 0x00;
+      pes.copy(pkt, 4 + pad, off, pes.length);
+      off = pes.length;
+    }
+    pkts.push(pkt);
+  }
+  return Buffer.concat(pkts);
+}
+
 async function site() {
   const built = buildFiles();
   const late = { on: false };
   const tone = wav(60);
+  const shortTone = wav(1);
+  const playlist = Buffer.from(JSON.stringify({
+    station: 'Test CP2077',
+    tracks: [
+      { artist: 'Samurai', name: 'Chippin In', file: 'a.wav' },
+      { artist: 'IBDY', name: 'Likewise', file: 'b.wav' },
+    ],
+  }), 'utf8');
   const server = await serve({
     '/engine.html': Buffer.from(built.engine, 'utf8'),
     '/store.html': fs.readFileSync(path.join(ROOT, 'docs', 'store.html')),
     '/stream.wav': tone,
     '/late.wav': () => (late.on ? tone : null),
+    '/playlists/test.json': playlist,
+    '/mp3/a.wav': shortTone,
+    '/mp3/b.wav': shortTone,
+    '/hls/master.m3u8': Buffer.from('#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=128000,CODECS="mp4a.40.2"\n128k.m3u8\n'),
+    '/hls/128k.m3u8': Buffer.from('#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:2\n#EXTINF:2.0,\nseg0.ts\n#EXT-X-ENDLIST\n'),
+    '/hls/seg0.ts': silentTsSegment(),
   });
   const base = `http://127.0.0.1:${server.address().port}`;
   return {
@@ -29,6 +72,8 @@ async function site() {
     page: `${base}/engine.html?v=test`,
     store: `${base}/store.html?v=test`,
     stream: [{ u: `${base}/stream.wav`, c: '' }],
+    playlist: [{ u: `${base}/playlists/test.json`, c: 'l' }],
+    hls: [{ u: `${base}/hls/master.m3u8`, c: 'h' }],
   };
 }
 
@@ -150,6 +195,22 @@ test('страница движка в Chromium: звук без клика, е�
   assert.equal(st2.q, 'q');
   assert.equal(st2.s, 'idle');
   assert.notEqual(st2.b, st.b);
+
+  // Плейлист треков (Cyberpunk 2077): играет трек, показывает название и переходит к следующему
+  await b.goto(s.page + hash(8, { k: 'pl:1:1', u: s.playlist, v: 0.5, m: false, p: true }));
+  const pl1 = await b.until('первый трек плейлиста', (x) => x.a === 8 && x.s === 'playing' && x.t);
+  assert.ok(pl1.t === 'Samurai - Chippin In' || pl1.t === 'IBDY - Likewise', pl1.t);
+  const pl2 = await b.until('переход ко второму треку плейлиста', (x) => x.s === 'playing' && x.t && x.t !== pl1.t, 6000);
+  assert.ok(pl2.t === 'Samurai - Chippin In' || pl2.t === 'IBDY - Likewise', pl2.t);
+
+  // HLS через MediaSource (GTA VI): разбирает MPEG-TS/AAC и воспроизводит звук
+  await b.goto(s.page + hash(9, { k: 'hls:1:1', u: s.hls, v: 0.5, m: false, p: true }));
+  const h1 = await b.until('HLS играет', (x) => x.a === 9 && x.s === 'playing', 8000);
+  assert.ok(h1.c.includes('h'), `в caps нет h: ${h1.c}`);
+  const ht1 = await b.run("document.getElementById('a').currentTime");
+  await sleep(900);
+  const ht2 = await b.run("document.getElementById('a').currentTime");
+  assert.ok(ht2 > ht1, `HLS звук не идёт: ${ht1} -> ${ht2}`);
 });
 
 /** Собирает сообщения страницы памяти из заголовков так же, как это делает efir.js. */

@@ -120,8 +120,8 @@ test('мод и страницы вместе: клик включает зву�
   // Страница памяти отвечает сама, как только загрузилась
   await link.wait('страница памяти ответила', () => api.store.ready);
 
-  // Игрок открывает меню по Esc и жмёт РАДИО: мод создаёт панель движка и грузит страницу
-  const btn = await link.wait('кнопка РАДИО', () => P.row.FindChild('EfirEscBtn'));
+  // Игрок открывает меню по Esc и жмёт DL Radio: мод создаёт панель движка и грузит страницу
+  const btn = await link.wait('кнопка DL Radio', () => P.row.FindChild('EfirEscBtn'));
   P.esc.AddClass('ShowEscapeMenu');
   btn.fire('onactivate');
   assert.equal(api.isOpen(), true);

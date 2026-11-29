@@ -350,7 +350,7 @@ function Get-GameInfoPatch {
 
 # ---------- установка ----------
 
-Write-Host 'Эфир: установка радио для Deadlock'
+Write-Host 'DL Radio: установка радио для Deadlock'
 Write-Host ''
 
 # 1. Папка игры.
@@ -491,7 +491,7 @@ if ($patch.Status -eq 'patched') {
 }
 
 Write-Host ''
-Write-Host 'Готово. В игре: Esc → РАДИО'
+Write-Host 'Готово. В игре: Esc → DL Radio'
 Write-Host 'После обновления игры Steam может вернуть исходный gameinfo.gi.'
-Write-Host 'Если пункт «РАДИО» пропал, запустите install.bat ещё раз.'
+Write-Host 'Если пункт «DL Radio» пропал, запустите install.bat ещё раз.'
 exit 0

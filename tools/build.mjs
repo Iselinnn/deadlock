@@ -15,7 +15,7 @@ export const MARKER = 'efir_radio_marker';
 export const OUT = path.join(ROOT, 'dist', 'pak77_dir.vpk');
 
 // Кодек потока одной буквой: так его понимает страница движка (mod/engine/engine.html).
-const CODEC = { mp3: 'm', aac: 'a', ogg: 'o', vorbis: 'o', opus: 'p', flac: 'f', hls: 'h' };
+const CODEC = { mp3: 'm', aac: 'a', ogg: 'o', vorbis: 'o', opus: 'p', flac: 'f', hls: 'h', playlist: 'l' };
 
 export function readJson(file) {
   return JSON.parse(fs.readFileSync(file, 'utf8'));
