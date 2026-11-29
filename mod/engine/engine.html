@@ -19,6 +19,7 @@ body.ask #b { display: block; }
 </head>
 <body>
 <audio id="a" preload="none"></audio>
+<audio id="aeq" preload="none" crossorigin="anonymous"></audio>
 <div id="d">efir: загрузка</div>
 <div id="h">Нет звука? Кликните по этой полосе: страница попробует включить станцию ещё раз.</div>
 <div id="b">&#9654;&nbsp; ВКЛЮЧИТЬ ЗВУК: нажмите сюда</div>
@@ -37,6 +38,8 @@ body.ask #b { display: block; }
 
   var PAGE = '__EFIR_PAGE__';
   var a = document.getElementById('a');
+  var aeq = document.getElementById('aeq');
+  var el = a;
   var d = document.getElementById('d');
   var hEl = document.getElementById('h');
   var bEl = document.getElementById('b');
@@ -45,14 +48,31 @@ body.ask #b { display: block; }
     ru: {
       h: 'Нет звука? Кликните по этой полосе: страница попробует включить станцию ещё раз.',
       b: '\u25B6\u00A0 ВКЛЮЧИТЬ ЗВУК: нажмите сюда',
-      cmd: 'команда ', nohttp: ' без http', cl: ' клик', pa: ' пауз', bg: ' фон', er: ' код'
+      cmd: 'команда ', nohttp: ' без http', cl: ' клик', pa: ' пауз', bg: ' фон', er: ' код',
+      eqOn: ' EQ', eqNoCors: ' без-EQ'
     },
     en: {
       h: 'No sound? Click this bar: the page will try starting the station again.',
       b: '\u25B6\u00A0 ENABLE AUDIO: click here',
-      cmd: 'cmd ', nohttp: ' no http', cl: ' click', pa: ' pause', bg: ' bg', er: ' err'
+      cmd: 'cmd ', nohttp: ' no http', cl: ' click', pa: ' pause', bg: ' bg', er: ' err',
+      eqOn: ' EQ', eqNoCors: ' no-EQ'
     }
   };
+  var EQ_BANDS = [
+    { f: 36, t: 'lowshelf' }, { f: 40, t: 'peaking' }, { f: 80, t: 'peaking' },
+    { f: 160, t: 'peaking' }, { f: 320, t: 'peaking' }, { f: 640, t: 'peaking' },
+    { f: 1280, t: 'peaking' }, { f: 2560, t: 'peaking' }, { f: 5120, t: 'peaking' },
+    { f: 10240, t: 'peaking' }, { f: 14000, t: 'highshelf' }
+  ];
+  var eqCfg = { on: false, p: 0, b: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] };
+  var eqCtx = null;
+  var eqSrc = null;
+  var eqPre = null;
+  var eqFilters = [];
+  var eqComp = null;
+  var eqBad = false;
+  var noCors = {};
+  var eqMode = '';
   var want = { k: '', u: [], v: 0.5, m: false, p: false };
   var st = 'idle';
   var idx = -1;
@@ -126,6 +146,79 @@ body.ask #b { display: block; }
     try { return a.canPlayType(m) !== ''; } catch (e) { return true; }
   }
 
+  function updateEqNodes() {
+    if (!eqCtx || !eqPre) { return; }
+    var t = eqCtx.currentTime || 0;
+    var preGain = eqCfg.on ? Math.pow(10, Math.max(-12, Math.min(12, eqCfg.p)) / 20) : 1;
+    try { eqPre.gain.setTargetAtTime(preGain, t, 0.02); } catch (e) { eqPre.gain.value = preGain; }
+    for (var i = 0; i < eqFilters.length; i++) {
+      var db = eqCfg.on ? Math.max(-16, Math.min(16, eqCfg.b[i] || 0)) : 0;
+      try { eqFilters[i].gain.setTargetAtTime(db, t, 0.02); } catch (e2) { eqFilters[i].gain.value = db; }
+    }
+  }
+
+  function ensureEq() {
+    if (eqCtx) {
+      if (eqCtx.state === 'suspended') { try { eqCtx.resume(); } catch (e) {} }
+      return true;
+    }
+    if (eqBad || !aeq) { return false; }
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) { eqBad = true; return false; }
+    try {
+      eqCtx = new AC();
+      eqSrc = eqCtx.createMediaElementSource(aeq);
+      eqPre = eqCtx.createGain();
+      eqComp = eqCtx.createDynamicsCompressor ? eqCtx.createDynamicsCompressor() : null;
+      if (eqComp) {
+        eqComp.threshold.value = -2;
+        eqComp.knee.value = 6;
+        eqComp.ratio.value = 12;
+        eqComp.attack.value = 0.002;
+        eqComp.release.value = 0.15;
+      }
+      var prev = eqPre;
+      eqSrc.connect(eqPre);
+      eqFilters = [];
+      for (var i = 0; i < EQ_BANDS.length; i++) {
+        var f = eqCtx.createBiquadFilter();
+        f.type = EQ_BANDS[i].t;
+        f.frequency.value = EQ_BANDS[i].f;
+        if (EQ_BANDS[i].t === 'peaking') { f.Q.value = 1.4; }
+        eqFilters.push(f);
+        prev.connect(f);
+        prev = f;
+      }
+      if (eqComp) { prev.connect(eqComp); eqComp.connect(eqCtx.destination); }
+      else { prev.connect(eqCtx.destination); }
+      updateEqNodes();
+      return true;
+    } catch (e2) {
+      eqBad = true;
+      eqCtx = null;
+      return false;
+    }
+  }
+
+  function silenceEl(target) {
+    if (!target) { return; }
+    try { target.pause(); } catch (e) {}
+    try { target.removeAttribute('src'); target.load(); } catch (e2) {}
+  }
+
+  function pickEl(url, isBlob) {
+    var wantEq = !!eqCfg.on && !eqBad;
+    var blocked = !isBlob && url && !!noCors[url];
+    var target = (wantEq && !blocked && ensureEq()) ? aeq : a;
+    if (target !== el) {
+      var prev = el;
+      el = target;
+      silenceEl(prev);
+    }
+    eqMode = !wantEq ? '' : (el === aeq ? 'on' : 'nocors');
+    return el;
+  }
+
   function caps() {
     var s = '';
     var list = ['m', 'a', 'o', 'p', 'f', 'h', 'l'];
@@ -145,12 +238,14 @@ body.ask #b { display: block; }
       s = 'cr' + (cr ? cr[1] : '?') +
         ' act' + (act ? (act.hasBeenActive ? 1 : 0) : '?') +
         ' ' + String(document.visibilityState || '?').slice(0, 3) +
-        ' net' + a.networkState + a.readyState;
+        ' net' + el.networkState + el.readyState;
+      if (eqMode === 'on') { s += u.eqOn; }
+      else if (eqMode === 'nocors') { s += u.eqNoCors; }
       if (clicks) { s += u.cl + clicks; }
       if (pauses) { s += u.pa + pauses; }
-      if (a._steam_background_paused) { s += u.bg; }
+      if (el._steam_background_paused) { s += u.bg; }
       if (playErr) { s += ' ' + playErr; }
-      if (a.error) { s += u.er + a.error.code; }
+      if (el.error) { s += u.er + el.error.code; }
     } catch (e) {}
     return s;
   }
@@ -187,7 +282,7 @@ body.ask #b { display: block; }
         n: seq, a: applied, b: boot, q: via, g: gate, cl: clicks,
         k: want.k, s: st, i: idx, h: useHttp ? 1 : 0,
         t: title, e: err, w: lastLeft, c: caps(), x: HTTP ? 1 : 0,
-        d: note(), pv: PAGE
+        d: note(), pv: PAGE, eq: eqMode
       }));
     } catch (e) {}
     show();
@@ -203,10 +298,10 @@ body.ask #b { display: block; }
 
   function setVol() {
     var v = Math.max(0, Math.min(1, want.v));
-    try {
-      a.volume = Math.max(0, Math.min(1, v * v * fade));
-      a.muted = !!want.m;
-    } catch (e) {}
+    var vol = Math.max(0, Math.min(1, v * v * fade));
+    var m = !!want.m;
+    try { a.volume = vol; a.muted = m; } catch (e) {}
+    try { if (aeq) { aeq.volume = vol; aeq.muted = m; } } catch (e2) {}
   }
 
   function fadeIn() {
@@ -259,8 +354,8 @@ body.ask #b { display: block; }
   function silence() {
     hlsStop();
     plStop();
-    try { a.pause(); } catch (e) {}
-    try { a.removeAttribute('src'); a.load(); } catch (e2) {}
+    silenceEl(a);
+    silenceEl(aeq);
   }
 
   function nextPlayable(from) {
@@ -278,7 +373,10 @@ body.ask #b { display: block; }
 
   function playEl(g, onErr) {
     try {
-      var p = a.play();
+      if (el === aeq && eqCtx && eqCtx.state === 'suspended') {
+        try { eqCtx.resume(); } catch (e0) {}
+      }
+      var p = el.play();
       if (p && p.then) {
         p.then(function () {
           if (g === gen) { playErr = ''; }
@@ -419,15 +517,15 @@ body.ask #b { display: block; }
     }
     if (cur.sb.updating) { return; }
     try {
-      if (a.currentTime > 60 && a.buffered.length && a.buffered.start(0) < a.currentTime - 35) {
-        cur.sb.remove(0, a.currentTime - 30);
+      if (el.currentTime > 60 && el.buffered.length && el.buffered.start(0) < el.currentTime - 35) {
+        cur.sb.remove(0, el.currentTime - 30);
         return;
       }
       var buf = cur.q.shift();
       cur.sb.appendBuffer(buf);
     } catch (e2) {
-      if (e2 && e2.name === 'QuotaExceededError' && a.buffered.length && a.currentTime > 10) {
-        try { cur.sb.remove(0, a.currentTime - 5); } catch (e3) {}
+      if (e2 && e2.name === 'QuotaExceededError' && el.buffered.length && el.currentTime > 10) {
+        try { cur.sb.remove(0, el.currentTime - 5); } catch (e3) {}
         return;
       }
       fail('format');
@@ -528,7 +626,8 @@ body.ask #b { display: block; }
       cur.msOpen = true;
       hlsFlush(cur, g);
     });
-    a.src = cur.obj;
+    var tEl = pickEl(url, true);
+    tEl.src = cur.obj;
     fade = 1;
     setVol();
     hlsPoll(cur, g);
@@ -553,17 +652,24 @@ body.ask #b { display: block; }
     var tr = cur.tracks[cur.order[cur.pos]];
     var f = String(tr.file || '');
     var u = /^https?:/i.test(f) ? f : cur.base + f.split('/').map(encodeURIComponent).join('/');
+    cur.curUrl = u;
     cur.title = (tr.artist ? tr.artist + ' - ' : '') + (tr.name || '');
     st = 'connecting';
     err = '';
     lastT = -1;
     lastAdv = Date.now();
     post();
-    a.src = u;
+    var tEl = pickEl(u, false);
+    tEl.src = u;
     fade = 1;
     setVol();
     playEl(g, function (name) {
       if (cur.dead || g !== gen) { return; }
+      if (el === aeq && !noCors[u]) {
+        noCors[u] = 1;
+        plPlay(cur, g);
+        return;
+      }
       if (cur.errs < 2 && cur.tracks.length > 1) {
         cur.errs++;
         plNext(cur, g);
@@ -642,10 +748,19 @@ body.ask #b { display: block; }
       return;
     }
     try {
-      a.src = srcUrl;
+      var tEl = pickEl(srcUrl, false);
+      tEl.src = srcUrl;
       fade = 1;
       setVol();
-      playEl(g);
+      playEl(g, function (name) {
+        if (g !== gen) { return; }
+        if (el === aeq && !noCors[srcUrl]) {
+          noCors[srcUrl] = 1;
+          start(idx, useHttp, keep);
+          return;
+        }
+        fail(name === 'NotSupportedError' ? 'format' : 'play');
+      });
     } catch (e3) {
       playErr = 'throw';
       fail('play');
@@ -691,79 +806,92 @@ body.ask #b { display: block; }
     }, wait * 1000);
   }
 
-  a.addEventListener('playing', function () {
-    if (!want.p) { return; }
-    clearTimeout(tConn);
-    lastAdv = Date.now();
-    var isPl = !!(pl && !pl.dead && want.u[idx] && want.u[idx].c === 'l');
-    if (st !== 'playing') {
-      var first = st === 'connecting';
-      st = 'playing';
-      err = '';
-      fails = 0;
-      gate = 0;
-      if (first) {
-        played = true;
-        playSince = Date.now();
-        fadeIn();
-        if (!isPl) { startTitle(); }
+  function attachEvents(aud) {
+    if (!aud) { return; }
+    aud.addEventListener('playing', function () {
+      if (aud !== el || !want.p) { return; }
+      clearTimeout(tConn);
+      lastAdv = Date.now();
+      var isPl = !!(pl && !pl.dead && want.u[idx] && want.u[idx].c === 'l');
+      if (st !== 'playing') {
+        var first = st === 'connecting';
+        st = 'playing';
+        err = '';
+        fails = 0;
+        gate = 0;
+        if (first) {
+          played = true;
+          playSince = Date.now();
+          fadeIn();
+          if (!isPl) { startTitle(); }
+        }
+        if (isPl) { setTitle(pl.title); }
+        post();
+      } else if (isPl) {
+        setTitle(pl.title);
       }
-      if (isPl) { setTitle(pl.title); }
-      post();
-    } else if (isPl) {
-      setTitle(pl.title);
-    }
-  });
+    });
 
-  a.addEventListener('waiting', function () {
-    if (want.p && st === 'playing') { st = 'buffering'; post(); }
-  });
+    aud.addEventListener('waiting', function () {
+      if (aud === el && want.p && st === 'playing') { st = 'buffering'; post(); }
+    });
 
-  a.addEventListener('error', function () {
-    if (!a.error || !want.p) { return; }
-    if (st === 'idle' || st === 'retry' || st === 'locked') { return; }
-    if (pl && !pl.dead && want.u[idx] && want.u[idx].c === 'l' && pl.errs < 2 && pl.tracks.length > 1) {
-      pl.errs++;
-      plNext(pl, gen);
-      return;
-    }
-    fail(a.error.code === 4 ? 'format' : 'network');
-  });
+    aud.addEventListener('error', function () {
+      if (aud !== el || !aud.error || !want.p) { return; }
+      if (st === 'idle' || st === 'retry' || st === 'locked') { return; }
+      if (aud === aeq && !hls && st === 'connecting') {
+        var sCur = want.u[idx];
+        var badUrl = (pl && !pl.dead) ? pl.curUrl : (sCur ? ((useHttp && sCur.h) ? sCur.h : sCur.u) : '');
+        if (badUrl && !noCors[badUrl]) {
+          noCors[badUrl] = 1;
+          if (pl && !pl.dead) { plPlay(pl, gen); }
+          else { start(idx, useHttp, played); }
+          return;
+        }
+      }
+      if (pl && !pl.dead && want.u[idx] && want.u[idx].c === 'l' && pl.errs < 2 && pl.tracks.length > 1) {
+        pl.errs++;
+        plNext(pl, gen);
+        return;
+      }
+      fail(aud.error.code === 4 ? 'format' : 'network');
+    });
 
-  a.addEventListener('ended', function () {
-    if (!want.p || st === 'idle' || st === 'retry' || st === 'locked') { return; }
-    if (pl && !pl.dead && want.u[idx] && want.u[idx].c === 'l' && pl.tracks.length) {
-      pl.errs = 0;
-      plNext(pl, gen);
-      return;
-    }
-    fail('ended');
-  });
+    aud.addEventListener('ended', function () {
+      if (aud !== el || !want.p || st === 'idle' || st === 'retry' || st === 'locked') { return; }
+      if (pl && !pl.dead && want.u[idx] && want.u[idx].c === 'l' && pl.tracks.length) {
+        pl.errs = 0;
+        plNext(pl, gen);
+        return;
+      }
+      fail('ended');
+    });
 
-  // Паузу поставили не мы: так делает, например, фоновый режим встроенного браузера Steam.
-  // Радио должно играть и при закрытом окне, поэтому сразу продолжаем (не чаще раза в 2 с,
-  // дальше за этим следит проверка раз в секунду ниже).
-  a.addEventListener('pause', function () {
-    if (!want.p || (st !== 'playing' && st !== 'buffering')) { return; }
-    pauses++;
-    dirty = true;
-    var g = gen;
-    var now = Date.now();
-    if (now - lastResume < 2000) { return; }
-    lastResume = now;
-    setTimeout(function () {
-      if (g !== gen || !want.p || !a.paused) { return; }
-      try { var p = a.play(); if (p && p.then) { p.then(null, function () {}); } } catch (e) {}
-    }, 50);
-  });
+    aud.addEventListener('pause', function () {
+      if (aud !== el || !want.p || (st !== 'playing' && st !== 'buffering')) { return; }
+      pauses++;
+      dirty = true;
+      var g = gen;
+      var now = Date.now();
+      if (now - lastResume < 2000) { return; }
+      lastResume = now;
+      setTimeout(function () {
+        if (g !== gen || aud !== el || !want.p || !el.paused) { return; }
+        try { var p = el.play(); if (p && p.then) { p.then(null, function () {}); } } catch (e) {}
+      }, 50);
+    });
+  }
+
+  attachEvents(a);
+  attachEvents(aeq);
 
   setInterval(function () {
     if (!want.p || (st !== 'playing' && st !== 'buffering')) { return; }
-    if (hls && !hls.dead && a.buffered.length && a.currentTime < a.buffered.start(0)) {
-      try { a.currentTime = a.buffered.start(0); } catch (e) {}
+    if (hls && !hls.dead && el.buffered.length && el.currentTime < el.buffered.start(0)) {
+      try { el.currentTime = el.buffered.start(0); } catch (e) {}
     }
     var now = Date.now();
-    var t = a.currentTime;
+    var t = el.currentTime;
     if (t !== lastT) {
       lastT = t;
       lastAdv = now;
@@ -773,8 +901,8 @@ body.ask #b { display: block; }
     }
     if (now - lastAdv > 12000) { fail('stall'); return; }
     if (now - lastAdv > 2500 && st === 'playing') { st = 'buffering'; post(); }
-    if (a.paused) {
-      try { var p = a.play(); if (p && p.then) { p.then(null, function () {}); } } catch (e) {}
+    if (el.paused) {
+      try { var p = el.play(); if (p && p.then) { p.then(null, function () {}); } } catch (e) {}
     }
   }, 1000);
 
@@ -800,6 +928,9 @@ body.ask #b { display: block; }
     if (real) { clicks++; dirty = true; }
     var act = navigator.userActivation;
     if (act && !act.hasBeenActive) { return; }
+    if (eqCtx && eqCtx.state === 'suspended') {
+      try { eqCtx.resume(); } catch (e0) {}
+    }
     if (gate === 1 || st === 'locked') {
       gate = 0;
       if (want.p) {
@@ -1008,8 +1139,28 @@ body.ask #b { display: block; }
     } catch (e) {}
   }
 
+  function applyEq(oEq) {
+    var prevOn = eqCfg.on;
+    if (oEq && typeof oEq === 'object') {
+      eqCfg.on = !!oEq.on;
+      eqCfg.p = typeof oEq.p === 'number' ? Math.max(-12, Math.min(12, oEq.p)) : 0;
+      var arr = [];
+      for (var i = 0; i < EQ_BANDS.length; i++) {
+        var v = Array.isArray(oEq.b) ? Number(oEq.b[i]) : 0;
+        arr.push(isNaN(v) ? 0 : Math.max(-16, Math.min(16, v)));
+      }
+      eqCfg.b = arr;
+    } else {
+      eqCfg.on = false;
+    }
+    updateEqNodes();
+    if (!eqCfg.on) { eqMode = ''; }
+    return prevOn !== eqCfg.on;
+  }
+
   function apply(o) {
     if (o.lg) { applyLang(o.lg); }
+    var eqSwitched = applyEq(o.eq);
     var k = String(o.k || '');
     var p = !!o.p;
     var restart = p && (k !== want.k || !want.p);
@@ -1025,11 +1176,12 @@ body.ask #b { display: block; }
       title = '';
       err = '';
       fails = 0;
+      if (!eqCfg.on) { eqMode = ''; }
       return;
     }
-    if (restart) {
+    if (restart || (eqSwitched && idx >= 0 && gate !== 1)) {
       fails = 0;
-      start(firstPlayable(), false, false);
+      start(restart ? firstPlayable() : idx, restart ? false : useHttp, !restart && played);
     }
   }
 

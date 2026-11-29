@@ -243,9 +243,56 @@
 	color: #a8ffc9;
 }
 
+.EfirHdrBtn
+{
+	height: 44px;
+	vertical-align: center;
+	flow-children: right;
+	padding: 0px 14px 0px 14px;
+	margin-right: 8px;
+	background-color: #00000066;
+	border: 1px solid #ffefd733;
+	border-radius: 4px;
+	transition-property: background-color, border;
+	transition-duration: 0.1s;
+}
+
+.EfirHdrBtn:hover
+{
+	background-color: #ffefd718;
+	border: 1px solid #ffefd766;
+}
+
+.EfirHdrBtn.EfirHdrBtnOn
+{
+	background-color: #69e79928;
+	border: 1px solid #69e79988;
+}
+
+.EfirHdrBtnLabel
+{
+	font-family: Radiance, Noto Sans, sans-serif;
+	font-size: 14px;
+	font-weight: bold;
+	letter-spacing: 0.5px;
+	color: #ffefd7cc;
+	vertical-align: center;
+	white-space: nowrap;
+}
+
+.EfirHdrBtn:hover .EfirHdrBtnLabel
+{
+	color: #ffefd7;
+}
+
+.EfirHdrBtn.EfirHdrBtnOn .EfirHdrBtnLabel
+{
+	color: #a8ffc9;
+}
+
 .EfirSearchBox
 {
-	width: 380px;
+	width: 300px;
 	height: 44px;
 	vertical-align: center;
 	flow-children: right;
@@ -446,51 +493,6 @@
 	height: 1px;
 	margin: 6px 0px 8px 0px;
 	background-color: #ffefd722;
-}
-
-.EfirAuto
-{
-	width: 100%;
-	height: 40px;
-	flow-children: right;
-	margin-top: 10px;
-	padding: 0px 10px 0px 10px;
-	border-radius: 4px;
-	background-color: #00000044;
-	border: 1px solid #ffefd722;
-}
-
-.EfirAuto:hover
-{
-	background-color: #ffefd714;
-}
-
-.EfirAutoBox
-{
-	width: 18px;
-	height: 18px;
-	vertical-align: center;
-	margin-right: 10px;
-	border: 1px solid #ffefd766;
-	border-radius: 3px;
-	background-color: transparent;
-}
-
-.EfirAuto.EfirAutoOn .EfirAutoBox
-{
-	background-color: #69e799;
-	border: 1px solid #69e799;
-}
-
-.EfirAutoLabel
-{
-	width: fill-parent-flow( 1.0 );
-	font-family: Radiance, Noto Sans, sans-serif;
-	font-size: 15px;
-	color: #ffefd7aa;
-	vertical-align: center;
-	text-overflow: ellipsis;
-	white-space: nowrap;
 }
 
 .EfirRight
@@ -1036,4 +1038,534 @@
 {
 	width: 1072px;
 	height: 64px;
+}
+
+/* ---------- Подокна настроек (бинды и эквалайзер) ---------- */
+
+.EfirSubView
+{
+	width: 100%;
+	height: fill-parent-flow( 1.0 );
+	flow-children: down;
+	padding: 8px 12px 6px 12px;
+	background-color: #00000044;
+	border: 1px solid #ffefd71e;
+	border-radius: 6px;
+}
+
+.EfirSubTop
+{
+	width: 100%;
+	height: 40px;
+	flow-children: right;
+	margin-bottom: 10px;
+}
+
+.EfirSubTitle
+{
+	font-family: Radiance, Noto Sans, sans-serif;
+	font-size: 20px;
+	font-weight: bold;
+	letter-spacing: 1px;
+	color: #ffefd7;
+	vertical-align: center;
+	margin-right: 14px;
+}
+
+.EfirSubBack
+{
+	height: 36px;
+	vertical-align: center;
+	padding: 0px 14px 0px 14px;
+	border-radius: 4px;
+	background-color: #ffefd712;
+	border: 1px solid #ffefd72a;
+	transition-property: background-color;
+	transition-duration: 0.1s;
+}
+
+.EfirSubBack:hover
+{
+	background-color: #ffefd724;
+}
+
+/* Эквалайзер (EQify-стиль) */
+
+.EfirEqToggle
+{
+	height: 36px;
+	vertical-align: center;
+	padding: 0px 14px 0px 14px;
+	margin-right: 10px;
+	border-radius: 4px;
+	background-color: #ffefd710;
+	border: 1px solid #ffefd733;
+}
+
+.EfirEqToggle.EfirEqOn
+{
+	background-color: #69e79928;
+	border: 1px solid #69e79999;
+}
+
+.EfirEqToggle.EfirEqOn .EfirBtnLabel
+{
+	color: #a8ffc9;
+}
+
+.EfirEqPresets
+{
+	height: 36px;
+	vertical-align: center;
+	flow-children: right;
+	margin-right: 8px;
+}
+
+.EfirEqPreset
+{
+	height: 32px;
+	vertical-align: center;
+	padding: 0px 10px 0px 10px;
+	margin-right: 6px;
+	border-radius: 4px;
+	background-color: #ffefd70e;
+	border: 1px solid #ffefd722;
+}
+
+.EfirEqPreset:hover
+{
+	background-color: #ffefd720;
+}
+
+.EfirEqPreset.EfirEqPresetOn
+{
+	background-color: #38bdf826;
+	border: 1px solid #38bdf8aa;
+}
+
+.EfirEqPresetLabel
+{
+	font-family: Radiance, Noto Sans, sans-serif;
+	font-size: 13px;
+	font-weight: bold;
+	color: #ffefd7cc;
+	horizontal-align: center;
+	vertical-align: center;
+}
+
+.EfirEqPreset.EfirEqPresetOn .EfirEqPresetLabel
+{
+	color: #bae6fd;
+}
+
+.EfirEqStatus
+{
+	font-family: Radiance, Noto Sans, sans-serif;
+	font-size: 13px;
+	color: #ffefd777;
+	vertical-align: center;
+	margin-right: 10px;
+	max-width: 260px;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.EfirEqStatus.EfirEqCorsWarn
+{
+	color: #fbbf24;
+}
+
+.EfirEqGraph
+{
+	width: 100%;
+	height: fill-parent-flow( 1.0 );
+	flow-children: right;
+	padding: 10px 12px 6px 12px;
+	background-color: #090d09cc;
+	border: 1px solid #ffefd718;
+	border-radius: 4px;
+}
+
+.EfirEqScale
+{
+	width: 34px;
+	height: 184px;
+	margin-top: 22px;
+	margin-right: 4px;
+	flow-children: down;
+}
+
+.EfirEqScaleNum
+{
+	width: 100%;
+	height: fill-parent-flow( 1.0 );
+	font-family: Radiance, Noto Sans, sans-serif;
+	font-size: 11px;
+	color: #ffefd755;
+	text-align: right;
+	vertical-align: center;
+}
+
+.EfirEqCols
+{
+	width: fill-parent-flow( 1.0 );
+	height: 100%;
+	flow-children: right;
+}
+
+.EfirEqCol
+{
+	width: fill-parent-flow( 1.0 );
+	height: 100%;
+	flow-children: down;
+}
+
+.EfirEqPreCol
+{
+	width: 72px;
+	height: 100%;
+	flow-children: down;
+	margin-right: 10px;
+	padding-right: 10px;
+	border-right: 1px solid #ffefd71e;
+}
+
+.EfirEqVal
+{
+	width: 100%;
+	height: 22px;
+	font-family: Radiance, Noto Sans, sans-serif;
+	font-size: 12px;
+	font-weight: bold;
+	color: #ffefd7aa;
+	text-align: center;
+	vertical-align: center;
+}
+
+.EfirEqTrackBox
+{
+	width: 100%;
+	height: 184px;
+	flow-children: none;
+}
+
+.EfirEqTrack
+{
+	width: 4px;
+	height: 170px;
+	margin-top: 7px;
+	horizontal-align: center;
+	vertical-align: top;
+	border-radius: 2px;
+	background-color: #ffefd71c;
+}
+
+.EfirEqZero
+{
+	width: 24px;
+	height: 1px;
+	margin-top: 92px;
+	horizontal-align: center;
+	vertical-align: top;
+	background-color: #ffefd744;
+}
+
+.EfirEqFill
+{
+	width: 4px;
+	height: 0px;
+	margin-top: 92px;
+	horizontal-align: center;
+	vertical-align: top;
+	border-radius: 2px;
+	background-color: #38bdf8;
+}
+
+.EfirEqColEdge .EfirEqFill
+{
+	background-color: #a78bfa;
+}
+
+.EfirEqPreCol .EfirEqFill
+{
+	background-color: #69e799;
+}
+
+.EfirEqDot
+{
+	width: 14px;
+	height: 14px;
+	margin-top: 85px;
+	horizontal-align: center;
+	vertical-align: top;
+	border-radius: 50%;
+	background-color: #67e8f9;
+	border: 2px solid #090d09;
+	box-shadow: 0px 0px 8px #38bdf866;
+}
+
+.EfirEqColEdge .EfirEqDot
+{
+	background-color: #c084fc;
+	box-shadow: 0px 0px 8px #a78bfa66;
+}
+
+.EfirEqPreCol .EfirEqDot
+{
+	background-color: #69e799;
+	box-shadow: 0px 0px 8px #69e79966;
+}
+
+.EfirEqSlices
+{
+	width: 100%;
+	height: 170px;
+	margin-top: 7px;
+	flow-children: down;
+}
+
+.EfirEqPreCol .EfirEqTrack
+{
+	height: 169px;
+}
+
+.EfirEqPreCol .EfirEqSlices
+{
+	height: 169px;
+}
+
+.EfirEqSlice
+{
+	width: 100%;
+	height: fill-parent-flow( 1.0 );
+	background-color: transparent;
+}
+
+.EfirEqSlice:hover
+{
+	background-color: #ffffff14;
+}
+
+.EfirEqHzBtn
+{
+	width: 100%;
+	height: 24px;
+	border-radius: 3px;
+}
+
+.EfirEqHzBtn:hover
+{
+	background-color: #ffefd714;
+}
+
+.EfirEqHz
+{
+	width: 100%;
+	font-family: Radiance, Noto Sans, sans-serif;
+	font-size: 12px;
+	font-weight: bold;
+	color: #ffefd799;
+	text-align: center;
+	vertical-align: center;
+}
+
+.EfirEqBottom
+{
+	width: 100%;
+	height: 44px;
+	margin-top: 8px;
+	flow-children: right;
+}
+
+.EfirEqNameBox
+{
+	width: 190px;
+	height: 36px;
+	vertical-align: center;
+	margin-right: 8px;
+	background-color: #00000066;
+	border: 1px solid #ffefd733;
+	border-radius: 4px;
+	flow-children: none;
+}
+
+.EfirEqName
+{
+	width: 100%;
+	height: 100%;
+	padding: 7px 10px 0px 10px;
+	font-family: Noto Sans, Radiance, Arial, sans-serif;
+	font-size: 14px;
+	color: #ffefd7;
+	background-color: transparent;
+	border: 0px solid transparent;
+}
+
+.EfirEqNameHint
+{
+	font-family: Radiance, Noto Sans, sans-serif;
+	font-size: 13px;
+	color: #ffefd755;
+	vertical-align: center;
+	margin-left: 10px;
+	white-space: nowrap;
+}
+
+.EfirEqNameBox.EfirHasQuery .EfirEqNameHint
+{
+	visibility: collapse;
+}
+
+.EfirEqSaved
+{
+	width: fill-parent-flow( 1.0 );
+	height: 36px;
+	vertical-align: center;
+	flow-children: right;
+	overflow: squish scroll;
+	margin: 0px 8px 0px 8px;
+}
+
+.EfirEqAction
+{
+	height: 36px;
+	vertical-align: center;
+	padding: 0px 12px 0px 12px;
+	margin-right: 6px;
+	border-radius: 4px;
+	background-color: #ffefd710;
+	border: 1px solid #ffefd72a;
+}
+
+.EfirEqAction:hover
+{
+	background-color: #ffefd724;
+}
+
+/* Настройки и бинды */
+
+.EfirBindCatcher
+{
+	width: 1px;
+	height: 1px;
+	opacity: 0;
+}
+
+.EfirBindsList
+{
+	width: 100%;
+	height: fill-parent-flow( 1.0 );
+	flow-children: down;
+	overflow: squish scroll;
+}
+
+.EfirBindRow
+{
+	width: 100%;
+	height: 62px;
+	flow-children: right;
+	padding: 0px 14px 0px 14px;
+	margin-bottom: 6px;
+	border-radius: 4px;
+	background-color: #ffefd70a;
+	border: 1px solid #ffefd71a;
+}
+
+.EfirBindInfo
+{
+	width: fill-parent-flow( 1.0 );
+	height: 100%;
+	flow-children: down;
+	vertical-align: center;
+	padding-top: 10px;
+}
+
+.EfirBindTitle
+{
+	font-family: Radiance, Noto Sans, sans-serif;
+	font-size: 18px;
+	font-weight: bold;
+	color: #ffefd7;
+}
+
+.EfirBindDesc
+{
+	font-family: Radiance, Noto Sans, sans-serif;
+	font-size: 13px;
+	color: #ffefd766;
+	margin-top: 2px;
+}
+
+.EfirBindKey
+{
+	min-width: 190px;
+	height: 40px;
+	vertical-align: center;
+	padding: 0px 14px 0px 14px;
+	margin-right: 8px;
+	border-radius: 4px;
+	background-color: #00000066;
+	border: 1px solid #ffefd733;
+}
+
+.EfirBindKey:hover
+{
+	border: 1px solid #ffefd766;
+	background-color: #ffefd714;
+}
+
+.EfirBindKey.EfirBindWait
+{
+	background-color: #69e79928;
+	border: 1px solid #69e799;
+}
+
+.EfirBindKeyLabel
+{
+	font-family: Radiance, Noto Sans, sans-serif;
+	font-size: 14px;
+	font-weight: bold;
+	color: #ffefd7ee;
+	horizontal-align: center;
+	vertical-align: center;
+}
+
+.EfirBindKey.EfirBindWait .EfirBindKeyLabel
+{
+	color: #a8ffc9;
+}
+
+.EfirBindClear
+{
+	width: 40px;
+	height: 40px;
+	vertical-align: center;
+	border-radius: 4px;
+	background-color: #ffefd710;
+	border: 1px solid #ffefd722;
+}
+
+.EfirBindClear:hover
+{
+	background-color: #ee594533;
+	border: 1px solid #ee594588;
+}
+
+.EfirBindFoot
+{
+	width: 100%;
+	height: 44px;
+	margin-top: 8px;
+	flow-children: right;
+}
+
+.EfirBindNote
+{
+	width: fill-parent-flow( 1.0 );
+	font-family: Radiance, Noto Sans, sans-serif;
+	font-size: 13px;
+	color: #ffefd777;
+	vertical-align: center;
+	white-space: normal;
+	margin-right: 12px;
 }

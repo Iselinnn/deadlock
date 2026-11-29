@@ -43,8 +43,38 @@
             searchHead: "ПОИСК",
             random: "СЛУЧАЙНАЯ",
             muted: "ВЫКЛ",
-            autoOn: "Включать при входе в игру: да",
-            autoOff: "Включать при входе в игру: нет",
+            hdrBinds: "Бинды",
+            hdrEq: "Эквалайзер",
+            backStations: "← К станциям",
+            bindsTitle: "КЛАВИШИ УПРАВЛЕНИЯ",
+            bindClearAll: "Сбросить бинды",
+            bindNone: "Не назначено",
+            bindWait: "Нажмите клавишу... (Esc — отмена)",
+            bindNote: "Бинды работают через Panorama (надёжнее ставить на свободные F5–F12, NumPad или медиа-клавиши). При первом включении радио после входа в игру всё равно нужен 1 клик по зелёной полосе.",
+            bPlayTitle: "Воспроизведение / Стоп",
+            bPlayDesc: "Включает и выключает текущую станцию одной клавишей",
+            bRandTitle: "Случайная станция",
+            bRandDesc: "Переключает на случайную станцию из текущего списка",
+            bVolUpTitle: "Громкость +5%",
+            bVolUpDesc: "Увеличивает громкость радио",
+            bVolDownTitle: "Громкость -5%",
+            bVolDownDesc: "Уменьшает громкость радио",
+            eqTitle: "ЭКВАЛАЙЗЕР",
+            eqOn: "EQ: ВКЛ",
+            eqOff: "EQ: ВЫКЛ",
+            eqPre: "Усил.",
+            eqNameHint: "Название пресета",
+            eqSave: "+ Сохранить",
+            eqDel: "- Удалить",
+            eqReset: "Сброс (0 dB)",
+            eqCorsWarn: "Сервер станции запрещает CORS — играет без EQ",
+            eqActive: "Web Audio активен",
+            eqPreFlat: "Ровный",
+            eqPreBass: "Бас",
+            eqPreHeavy: "Басс+",
+            eqPreElectro: "Электро",
+            eqPreRock: "Рок",
+            eqPreVocal: "Вокал",
             more: function (n) { return "ПОКАЗАТЬ ЕЩЁ (осталось " + n + ")"; },
             catAll: "Все станции",
             catFav: "Избранное",
@@ -113,8 +143,38 @@
             searchHead: "SEARCH",
             random: "RANDOM",
             muted: "MUTED",
-            autoOn: "Auto-play on launch: on",
-            autoOff: "Auto-play on launch: off",
+            hdrBinds: "Binds",
+            hdrEq: "EQ",
+            backStations: "← Stations",
+            bindsTitle: "KEYBINDS",
+            bindClearAll: "Reset Binds",
+            bindNone: "Unbound",
+            bindWait: "Press a key... (Esc to cancel)",
+            bindNote: "Binds use Panorama global input (free keys like F5–F12, NumPad, or media keys work best). First audio playback in a session still requires 1 click on the green bar.",
+            bPlayTitle: "Play / Stop",
+            bPlayDesc: "Toggle radio playback on the same key",
+            bRandTitle: "Random station",
+            bRandDesc: "Switch to a random station in current list",
+            bVolUpTitle: "Volume +5%",
+            bVolUpDesc: "Increase radio volume",
+            bVolDownTitle: "Volume -5%",
+            bVolDownDesc: "Decrease radio volume",
+            eqTitle: "EQUALIZER",
+            eqOn: "EQ: ON",
+            eqOff: "EQ: OFF",
+            eqPre: "Preamp",
+            eqNameHint: "Preset name",
+            eqSave: "+ Save",
+            eqDel: "- Delete",
+            eqReset: "Reset (0 dB)",
+            eqCorsWarn: "Station blocks CORS — playing directly without EQ",
+            eqActive: "Web Audio active",
+            eqPreFlat: "Flat",
+            eqPreBass: "Bass Boost",
+            eqPreHeavy: "Heavy Bass",
+            eqPreElectro: "Electronic",
+            eqPreRock: "Rock",
+            eqPreVocal: "Vocal",
             more: function (n) { return "SHOW MORE (" + n + " left)"; },
             catAll: "All stations",
             catFav: "Favorites",
@@ -194,6 +254,96 @@
     function genreTitle(g) {
         if (!g) { return ""; }
         return (S && S.lang === "en" && GENRE_EN[g.key]) ? GENRE_EN[g.key] : g.title;
+    }
+
+    var EQ_HZ = ["20", "40", "80", "160", "320", "640", "1.2k", "2.5k", "5.1k", "10k", "20k"];
+    var EQ_PRESETS = [
+        { id: "flat", nameKey: "eqPreFlat", p: 0, b: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
+        { id: "bass", nameKey: "eqPreBass", p: 0, b: [10, 12, 8, 4, 0, 0, 0, 0, 2, 2, 2] },
+        { id: "heavy", nameKey: "eqPreHeavy", p: 0, b: [14, 14, 10, 4, -2, -2, 0, 2, 4, 6, 4] },
+        { id: "electro", nameKey: "eqPreElectro", p: 0, b: [8, 10, 6, 0, -2, 2, 0, 4, 6, 8, 6] },
+        { id: "rock", nameKey: "eqPreRock", p: 0, b: [6, 6, 4, 0, -2, -2, 2, 4, 6, 6, 4] },
+        { id: "vocal", nameKey: "eqPreVocal", p: 0, b: [-6, -4, -2, 0, 4, 6, 6, 4, 2, 0, -2] }
+    ];
+    var BIND_ACTIONS = [
+        { id: "play", titleKey: "bPlayTitle", descKey: "bPlayDesc" },
+        { id: "random", titleKey: "bRandTitle", descKey: "bRandDesc" },
+        { id: "volUp", titleKey: "bVolUpTitle", descKey: "bVolUpDesc" },
+        { id: "volDown", titleKey: "bVolDownTitle", descKey: "bVolDownDesc" }
+    ];
+    var KEYS = (function () {
+        var map = {
+            key_space: "Space", key_insert: "Insert", key_delete: "Delete", key_home: "Home", key_end: "End",
+            key_pageup: "Page Up", key_pagedown: "Page Down", key_up: "Up", key_down: "Down",
+            key_left: "Left", key_right: "Right", key_lbracket: "[", key_rbracket: "]",
+            key_semicolon: ";", key_apostrophe: "'", key_comma: ",", key_period: ".",
+            key_slash: "/", key_backslash: "\\", key_minus: "-", key_equal: "=", key_backquote: "`",
+            key_pad_plus: "Num +", key_pad_minus: "Num -", key_pad_multiply: "Num *",
+            key_pad_divide: "Num /", key_pad_decimal: "Num .", key_pad_enter: "Num Enter",
+            key_media_play_pause: "Media Play/Pause", key_media_stop: "Media Stop",
+            key_media_next_track: "Media Next", key_media_prev_track: "Media Prev",
+            key_volume_up: "Media Vol +", key_volume_down: "Media Vol -", key_volume_mute: "Media Mute"
+        };
+        var i;
+        for (i = 1; i <= 12; i++) { map["key_f" + i] = "F" + i; }
+        for (i = 0; i <= 9; i++) {
+            map["key_" + i] = String(i);
+            map["key_pad_" + i] = "Num " + i;
+        }
+        var az = "abcdefghijklmnopqrstuvwxyz";
+        for (i = 0; i < az.length; i++) { map["key_" + az.charAt(i)] = az.charAt(i).toUpperCase(); }
+        return map;
+    })();
+
+    function clampInt(v, lo, hi, stepVal) {
+        var n = Number(v);
+        if (isNaN(n)) { return 0; }
+        n = Math.round(n / stepVal) * stepVal;
+        return Math.max(lo, Math.min(hi, n));
+    }
+
+    function eqBandsNorm(arr) {
+        var out = [];
+        for (var i = 0; i < 11; i++) {
+            out.push(clampInt(Array.isArray(arr) ? arr[i] : 0, -16, 16, 2));
+        }
+        return out;
+    }
+
+    function eqDefault() {
+        return { on: false, p: 0, b: eqBandsNorm(null), saved: [] };
+    }
+
+    function eqNorm(o) {
+        var out = eqDefault();
+        if (!o || typeof o !== "object") { return out; }
+        out.on = !!o.on;
+        out.p = clampInt(o.p, -12, 12, 2);
+        out.b = eqBandsNorm(o.b);
+        if (Array.isArray(o.saved)) {
+            for (var i = 0; i < o.saved.length && out.saved.length < 6; i++) {
+                var s = o.saved[i];
+                if (!s || typeof s.n !== "string") { continue; }
+                var name = clean(s.n).slice(0, 24);
+                if (!name) { continue; }
+                out.saved.push({ n: name, p: clampInt(s.p, -12, 12, 2), b: eqBandsNorm(s.b) });
+            }
+        }
+        return out;
+    }
+
+    function bindsDefault() {
+        return { play: "", random: "", volUp: "", volDown: "" };
+    }
+
+    function bindsNorm(o) {
+        var out = bindsDefault();
+        if (!o || typeof o !== "object") { return out; }
+        for (var i = 0; i < BIND_ACTIONS.length; i++) {
+            var id = BIND_ACTIONS[i].id;
+            if (typeof o[id] === "string" && KEYS[o[id]]) { out[id] = o[id]; }
+        }
+        return out;
     }
 
     // ------------------------------------------------------------------
@@ -369,11 +519,13 @@
     // ------------------------------------------------------------------
     // Состояние и сохранение
     // ------------------------------------------------------------------
-    var S = { vol: 50, muted: false, on: false, last: "", fav: [], rec: [], cat: "all", auto: false, lang: defaultLang(), ts: 0 };
+    var S = {
+        vol: 50, muted: false, on: false, last: "", fav: [], rec: [], cat: "all",
+        lang: defaultLang(), binds: bindsDefault(), eq: eqDefault(), ts: 0
+    };
     var hadLocal = false;
     var touched = false;
     var langTouched = false;
-    var bootAt = Date.now();
 
     function idList(a, max) {
         var out = [];
@@ -397,14 +549,18 @@
         S.fav = idList(o.fav, 500);
         S.rec = idList(o.rec, 12);
         if (typeof o.cat === "string") { S.cat = o.cat; }
-        if (typeof o.auto === "boolean") { S.auto = o.auto; }
         if (o.lang === "ru" || o.lang === "en") { S.lang = o.lang; }
+        if (o.binds && typeof o.binds === "object") { S.binds = bindsNorm(o.binds); }
+        if (o.eq && typeof o.eq === "object") { S.eq = eqNorm(o.eq); }
         if (typeof o.ts === "number") { S.ts = o.ts; }
         return true;
     }
 
     function snapshot() {
-        return { v: 1, vol: S.vol, muted: S.muted, last: S.last, fav: S.fav, rec: S.rec, cat: S.cat, auto: S.auto, lang: S.lang, ts: S.ts };
+        return {
+            v: 1, vol: S.vol, muted: S.muted, last: S.last, fav: S.fav, rec: S.rec,
+            cat: S.cat, lang: S.lang, binds: S.binds, eq: S.eq, ts: S.ts
+        };
     }
 
     // localStorage в Panorama живёт, пока запущена игра: этого хватает, чтобы пережить смену карты.
@@ -529,9 +685,7 @@
                 var wasOn = S.on;
                 absorb(o);
                 S.on = wasOn;
-                if (!hadLocal && S.auto && playable(S.last) && Date.now() - bootAt < 60000) {
-                    resume();
-                }
+                syncGlobalBinds();
                 saveLocal();
                 refreshAll();
                 engineSync(false);
@@ -539,6 +693,7 @@
                 S.fav = idList(idList(o.fav, 500).concat(S.fav), 500);
                 S.rec = idList(S.rec.concat(idList(o.rec, 12)), 12);
                 if (!langTouched && (o.lang === "ru" || o.lang === "en")) { S.lang = o.lang; }
+                syncGlobalBinds();
                 saveLocal();
                 refreshAll();
                 engineSync(false);
@@ -617,7 +772,7 @@
         seq: 0, sentJson: "", sentAt: 0, resent: 0, queued: 0, acked: 0,
         boot: "", boots: 0, n: 0, lastMsg: 0, via: "", gate: 2, clicks: 0, note: "", pv: "",
         seen: {}, blank: false, log: [],
-        k: "", st: "idle", title: "", err: "", w: 0, caps: null, http: false
+        k: "", st: "idle", title: "", err: "", w: 0, caps: null, http: false, eqMode: ""
     };
     var playSeq = 0;
     var desiredKey = "";
@@ -711,6 +866,7 @@
             eng.st = "idle";
             eng.title = "";
             eng.err = "";
+            eng.eqMode = "";
             var p = $.CreatePanel("CitadelHTMLPanel", parent, "EfirEngine");
             if (inWindow) {
                 p.AddClass("EfirEngine");
@@ -767,7 +923,7 @@
 
     function desired() {
         var st = S.on ? BY_ID[S.last] : null;
-        return {
+        var out = {
             k: st ? desiredKey : "",
             u: st ? streamsFor(st) : [],
             v: S.vol / 100,
@@ -775,6 +931,10 @@
             p: !!st,
             lg: S.lang
         };
+        if (S.eq && S.eq.on) {
+            out.eq = { on: true, p: S.eq.p, b: S.eq.b };
+        }
+        return out;
     }
 
     function engineSend() {
@@ -863,6 +1023,7 @@
         eng.title = clean(m.t || "");
         eng.err = String(m.e || "");
         eng.w = m.w | 0;
+        eng.eqMode = String(m.eq || "");
         if (eng.acked >= eng.seq) { eng.resent = 0; }
         var http = !!m.x;
         if ((typeof m.c === "string" && m.c !== eng.caps) || http !== eng.http) {
@@ -947,13 +1108,6 @@
     // ------------------------------------------------------------------
     // Действия
     // ------------------------------------------------------------------
-    function resume() {
-        if (!playable(S.last)) { return; }
-        S.on = true;
-        desiredKey = newKey(S.last);
-        engineSync(false);
-    }
-
     function play(id) {
         var st = BY_ID[id];
         if (!st) { return; }
@@ -1049,12 +1203,6 @@
         }
     }
 
-    function toggleAuto() {
-        S.auto = !S.auto;
-        changed();
-        refreshAuto();
-    }
-
     function setCat(id) {
         if (S.cat === id) { return; }
         S.cat = id;
@@ -1072,6 +1220,187 @@
         buildCats();
         refreshAll();
         engineSync(false);
+    }
+
+    // Бинды и эквалайзер
+    var viewMode = "radio";
+    var capturing = "";
+    var boundGlobal = {};
+    var catcherReady = false;
+    var activePreset = "";
+
+    function isFocused(p) {
+        try { return valid(p) && typeof p.BHasKeyFocus === "function" && p.BHasKeyFocus(); } catch (e) { return false; }
+    }
+
+    function isTyping() {
+        return isFocused(ui.search) || isFocused(ui.eqName);
+    }
+
+    function onGlobalKey(key) {
+        if (!alive() || capturing || isTyping()) { return; }
+        if (S.binds.play === key) { toggle(); return; }
+        if (S.binds.random === key) { random(); return; }
+        if (S.binds.volUp === key) { setVol((S.muted ? 0 : S.vol) + 5); return; }
+        if (S.binds.volDown === key) { setVol((S.muted ? 0 : S.vol) - 5); }
+    }
+
+    function ensureGlobalKey(key) {
+        if (!key || boundGlobal[key] || !KEYS[key]) { return; }
+        boundGlobal[key] = 1;
+        try {
+            if (typeof $.RegisterKeyBind === "function") {
+                $.RegisterKeyBind("", key, function () { onGlobalKey(key); });
+            }
+        } catch (e) {}
+    }
+
+    function syncGlobalBinds() {
+        for (var i = 0; i < BIND_ACTIONS.length; i++) {
+            ensureGlobalKey(S.binds[BIND_ACTIONS[i].id]);
+        }
+    }
+
+    function ensureBindCatcher() {
+        if (catcherReady || !valid(ui.bindCatcher)) { return; }
+        catcherReady = true;
+        if (typeof $.RegisterKeyBind !== "function") { return; }
+        try {
+            $.RegisterKeyBind(ui.bindCatcher, "key_escape", function () {
+                if (alive() && capturing) { cancelCapture(); }
+            });
+        } catch (e0) {}
+        for (var k in KEYS) {
+            (function (key) {
+                try {
+                    $.RegisterKeyBind(ui.bindCatcher, key, function () {
+                        if (!alive() || !capturing) { return; }
+                        setBind(capturing, key);
+                    });
+                } catch (e) {}
+            })(k);
+        }
+    }
+
+    function setBind(action, key) {
+        if (!S.binds || S.binds[action] === undefined) { return; }
+        if (key && !KEYS[key]) { return; }
+        capturing = "";
+        for (var i = 0; i < BIND_ACTIONS.length; i++) {
+            var id = BIND_ACTIONS[i].id;
+            if (id !== action && key && S.binds[id] === key) { S.binds[id] = ""; }
+        }
+        S.binds[action] = key || "";
+        ensureGlobalKey(S.binds[action]);
+        changed();
+        refreshBinds();
+        try { if (isOpen && valid(ui.win)) { ui.win.SetFocus(); } } catch (e) {}
+    }
+
+    function startCapture(action) {
+        if (capturing === action) { cancelCapture(); return; }
+        ensureBindCatcher();
+        capturing = action;
+        refreshBinds();
+        try { if (valid(ui.bindCatcher)) { ui.bindCatcher.SetFocus(); } } catch (e) {}
+    }
+
+    function cancelCapture() {
+        if (!capturing) { return; }
+        capturing = "";
+        refreshBinds();
+        try { if (isOpen && valid(ui.win)) { ui.win.SetFocus(); } } catch (e) {}
+    }
+
+    function clearBinds() {
+        capturing = "";
+        S.binds = bindsDefault();
+        changed();
+        refreshBinds();
+    }
+
+    function eqChanged(resetPreset) {
+        if (resetPreset) { activePreset = ""; }
+        changed();
+        refreshEq();
+        engineSync(false);
+    }
+
+    function toggleEq() {
+        S.eq.on = !S.eq.on;
+        eqChanged(false);
+    }
+
+    function setEqPreamp(db) {
+        S.eq.p = clampInt(db, -12, 12, 2);
+        S.eq.on = true;
+        eqChanged(true);
+    }
+
+    function setEqBand(idx, db) {
+        if (idx < 0 || idx >= 11) { return; }
+        S.eq.b[idx] = clampInt(db, -16, 16, 2);
+        S.eq.on = true;
+        eqChanged(true);
+    }
+
+    function applyPreset(p, key) {
+        if (!p) { return; }
+        S.eq.p = clampInt(p.p, -12, 12, 2);
+        S.eq.b = eqBandsNorm(p.b);
+        S.eq.on = key !== "flat";
+        activePreset = key || "";
+        eqChanged(false);
+    }
+
+    function resetEq() {
+        S.eq.p = 0;
+        S.eq.b = eqBandsNorm(null);
+        S.eq.on = false;
+        activePreset = "flat";
+        eqChanged(false);
+    }
+
+    function savePreset(customName) {
+        var name = clean(customName !== undefined ? customName : (valid(ui.eqName) ? ui.eqName.text : "")).slice(0, 24);
+        if (!name) { return; }
+        var idx = -1;
+        for (var i = 0; i < S.eq.saved.length; i++) {
+            if (S.eq.saved[i].n.toLowerCase() === name.toLowerCase()) { idx = i; break; }
+        }
+        var entry = { n: name, p: S.eq.p, b: eqBandsNorm(S.eq.b) };
+        if (idx >= 0) {
+            S.eq.saved[idx] = entry;
+        } else {
+            if (S.eq.saved.length >= 6) { S.eq.saved.shift(); }
+            idx = S.eq.saved.push(entry) - 1;
+        }
+        S.eq.on = true;
+        activePreset = "custom:" + idx;
+        try { if (valid(ui.eqName)) { ui.eqName.text = ""; } } catch (e) {}
+        changed();
+        renderEqSaved();
+        refreshEq();
+        engineSync(false);
+    }
+
+    function deletePreset() {
+        if (activePreset.indexOf("custom:") !== 0) { return; }
+        var idx = parseInt(activePreset.substring(7), 10);
+        if (isNaN(idx) || idx < 0 || idx >= S.eq.saved.length) { return; }
+        S.eq.saved.splice(idx, 1);
+        activePreset = "";
+        changed();
+        renderEqSaved();
+        refreshEq();
+    }
+
+    function setView(mode) {
+        if (mode !== "radio" && mode !== "binds" && mode !== "eq") { mode = "radio"; }
+        if (mode !== "radio" && viewMode === mode) { mode = "radio"; }
+        if (mode !== "binds" && capturing) { capturing = ""; }
+        viewMode = mode;
+        refreshView();
     }
 
     // ------------------------------------------------------------------
@@ -1278,6 +1607,7 @@
         var was = norm(query);
         query = t;
         cls(ui.searchBox, "EfirHasQuery", !!t);
+        if (t && viewMode !== "radio") { setView("radio"); }
         if (norm(t) === was) { return; }
         if (!was && S.cat !== "all") {
             S.cat = "all";
@@ -1371,6 +1701,7 @@
         cls(ui.foot, "EfirLive", live);
         cls(ui.foot, "EfirHint", S.on && ask);
         cls(ui.foot, "EfirTrouble", S.on && !ask && (eng.st === "retry" || (!eng.ready && eng.tries > 0)));
+        if (viewMode === "eq") { refreshEqStatus(); }
     }
 
     function refreshVol() {
@@ -1380,15 +1711,142 @@
         cls(ui.vol, "EfirMuted", S.muted || S.vol === 0);
     }
 
-    function refreshAuto() {
-        text(ui.autoLabel, tr(S.auto ? "autoOn" : "autoOff"));
-        cls(ui.auto, "EfirAutoOn", S.auto);
+    function refreshView() {
+        if (!valid(ui.root)) { return; }
+        var showRadio = viewMode === "radio";
+        var showBinds = viewMode === "binds";
+        var showEq = viewMode === "eq";
+        try { ui.body.style.visibility = showRadio ? "visible" : "collapse"; } catch (e) {}
+        try { ui.bindsView.style.visibility = showBinds ? "visible" : "collapse"; } catch (e2) {}
+        try { ui.eqView.style.visibility = showEq ? "visible" : "collapse"; } catch (e3) {}
+        cls(ui.bindsBtn, "EfirHdrBtnOn", showBinds);
+        cls(ui.eqBtn, "EfirHdrBtnOn", showEq);
+        if (showBinds) { refreshBinds(); }
+        if (showEq) { refreshEq(); }
+    }
+
+    function refreshBinds() {
+        if (!valid(ui.root) || !ui.bindRows) { return; }
+        text(ui.bindsTitle, tr("bindsTitle"));
+        text(ui.bindsBackLabel, tr("backStations"));
+        text(ui.bindsClearLabel, tr("bindClearAll"));
+        text(ui.bindNote, tr("bindNote"));
+        for (var i = 0; i < BIND_ACTIONS.length; i++) {
+            var a = BIND_ACTIONS[i];
+            var row = ui.bindRows[a.id];
+            if (!row) { continue; }
+            text(row.title, tr(a.titleKey));
+            text(row.desc, tr(a.descKey));
+            var wait = capturing === a.id;
+            var k = S.binds[a.id];
+            text(row.keyLabel, wait ? tr("bindWait") : (k && KEYS[k] ? KEYS[k] : tr("bindNone")));
+            cls(row.keyBtn, "EfirBindWait", wait);
+        }
+    }
+
+    function setTrackSlider(sl, idx, zeroIdx, stepPx, dotOffset) {
+        if (!sl) { return; }
+        var dotTop = dotOffset + idx * stepPx;
+        var fillTop = 92;
+        var fillH = 0;
+        if (idx < zeroIdx) {
+            fillTop = 7 + idx * stepPx + Math.floor(stepPx / 2);
+            fillH = (zeroIdx - idx) * stepPx;
+        } else if (idx > zeroIdx) {
+            fillTop = 92;
+            fillH = (idx - zeroIdx) * stepPx;
+        }
+        try {
+            sl.dot.style.marginTop = dotTop + "px";
+            sl.fill.style.marginTop = fillTop + "px";
+            sl.fill.style.height = fillH + "px";
+        } catch (e) {}
+    }
+
+    function onEqName() {
+        if (!valid(ui.eqName)) { return; }
+        var t = "";
+        try { t = String(ui.eqName.text || ""); } catch (e) {}
+        cls(ui.eqNameBox, "EfirHasQuery", !!t);
+    }
+
+    function renderEqSaved() {
+        if (!valid(ui.eqSaved)) { return; }
+        ui.eqSaved.RemoveAndDeleteChildren();
+        ui.eqSavedChips = [];
+        for (var i = 0; i < S.eq.saved.length; i++) {
+            (function (idx, item) {
+                var key = "custom:" + idx;
+                var b = mk("Button", ui.eqSaved, "", "EfirEqPreset");
+                var l = mk("Label", b, "", "EfirEqPresetLabel");
+                text(l, item.n);
+                on(b, "onactivate", function () { applyPreset(item, key); });
+                ui.eqSavedChips.push({ key: key, btn: b });
+            })(i, S.eq.saved[i]);
+        }
+    }
+
+    function refreshEqStatus() {
+        if (!valid(ui.eqStatus)) { return; }
+        var warn = S.eq.on && eng.eqMode === "nocors";
+        cls(ui.eqStatus, "EfirEqCorsWarn", warn);
+        if (warn) {
+            text(ui.eqStatus, tr("eqCorsWarn"));
+        } else if (S.eq.on && eng.eqMode === "on") {
+            text(ui.eqStatus, tr("eqActive"));
+        } else {
+            text(ui.eqStatus, "");
+        }
+    }
+
+    function refreshEq() {
+        if (!valid(ui.root) || !ui.eqCols) { return; }
+        text(ui.eqTitle, tr("eqTitle"));
+        text(ui.eqBackLabel, tr("backStations"));
+        text(ui.eqToggleLabel, tr(S.eq.on ? "eqOn" : "eqOff"));
+        cls(ui.eqToggle, "EfirEqOn", !!S.eq.on);
+        text(ui.eqNameHint, tr("eqNameHint"));
+        text(ui.eqSaveLabel, tr("eqSave"));
+        text(ui.eqDelLabel, tr("eqDel"));
+        text(ui.eqResetLabel, tr("eqReset"));
+        try {
+            ui.eqDelBtn.style.visibility = activePreset.indexOf("custom:") === 0 ? "visible" : "collapse";
+        } catch (e) {}
+        var i;
+        if (ui.eqPre) {
+            var pVal = S.eq.p | 0;
+            text(ui.eqPre.val, (pVal > 0 ? "+" : "") + pVal);
+            text(ui.eqPre.hz, tr("eqPre"));
+            setTrackSlider(ui.eqPre, (12 - pVal) / 2, 6, 13, 7);
+        }
+        for (i = 0; i < 11; i++) {
+            var col = ui.eqCols[i];
+            var db = S.eq.b[i] | 0;
+            text(col.val, (db > 0 ? "+" : "") + db);
+            setTrackSlider(col, (16 - db) / 2, 8, 10, 5);
+        }
+        for (i = 0; i < EQ_PRESETS.length; i++) {
+            var pr = EQ_PRESETS[i];
+            var pUi = ui.eqPresetBtns[pr.id];
+            if (pUi) {
+                text(pUi.label, tr(pr.nameKey));
+                cls(pUi.btn, "EfirEqPresetOn", activePreset === pr.id);
+            }
+        }
+        for (i = 0; i < ui.eqSavedChips.length; i++) {
+            var ch = ui.eqSavedChips[i];
+            cls(ch.btn, "EfirEqPresetOn", activePreset === ch.key);
+        }
+        refreshEqStatus();
+        onEqName();
     }
 
     function refreshLang() {
         if (!valid(ui.root)) { return; }
         cls(ui.langRu, "EfirLangOn", S.lang === "ru");
         cls(ui.langEn, "EfirLangOn", S.lang === "en");
+        text(ui.bindsBtnLabel, tr("hdrBinds"));
+        text(ui.eqBtnLabel, tr("hdrEq"));
         text(ui.searchHint, tr("searchHint"));
         text(ui.askLabel, tr("askLabel"));
         text(ui.randomLabel, tr("random"));
@@ -1401,7 +1859,8 @@
         renderCats();
         renderList();
         refreshVol();
-        refreshAuto();
+        renderEqSaved();
+        refreshView();
         refreshNow();
     }
 
@@ -1466,7 +1925,10 @@
         } catch (e2) {}
         try {
             if (typeof $.RegisterKeyBind === "function") {
-                $.RegisterKeyBind(win, "key_escape", function () { if (alive() && isOpen) { close(); } });
+                $.RegisterKeyBind(win, "key_escape", function () {
+                    if (!alive() || !isOpen) { return; }
+                    if (capturing) { cancelCapture(); } else { close(); }
+                });
             }
         } catch (e3) {}
 
@@ -1478,6 +1940,12 @@
         var langBox = mk("Panel", head, "EfirLang", "EfirLang");
         var langRu = langButton(langBox, "RU", "ru");
         var langEn = langButton(langBox, "EN", "en");
+        var bindsBtn = mk("Button", head, "EfirBindsBtn", "EfirHdrBtn");
+        var bindsBtnLabel = mk("Label", bindsBtn, "", "EfirHdrBtnLabel");
+        on(bindsBtn, "onactivate", function () { setView("binds"); });
+        var eqBtn = mk("Button", head, "EfirEqBtn", "EfirHdrBtn");
+        var eqBtnLabel = mk("Label", eqBtn, "", "EfirHdrBtnLabel");
+        on(eqBtn, "onactivate", function () { setView("eq"); });
         mk("Panel", head, "", "EfirSpacer");
         var searchBox = mk("Panel", head, "", "EfirSearchBox");
         mk("Panel", searchBox, "", "EfirSearchIcon");
@@ -1501,17 +1969,119 @@
         }
         iconButton(head, "EfirClose", "EfirCloseIcon", close);
 
-        // Середина
+        // Середина: список станций
         var body = mk("Panel", win, "", "EfirBody");
         var left = mk("Panel", body, "", "EfirLeft");
         var catsPanel = mk("Panel", left, "", "EfirCats");
-        var auto = mk("Button", left, "", "EfirAuto");
-        mk("Panel", auto, "", "EfirAutoBox");
-        var autoLabel = mk("Label", auto, "", "EfirAutoLabel");
-        on(auto, "onactivate", toggleAuto);
         var right = mk("Panel", body, "", "EfirRight");
         var listHead = mk("Label", right, "", "EfirListHead");
         var list = mk("Panel", right, "EfirList", "EfirList");
+
+        // Подокно биндов
+        var bindsView = mk("Panel", win, "EfirBindsView", "EfirSubView");
+        bindsView.style.visibility = "collapse";
+        var bindCatcher = mk("Panel", bindsView, "EfirBindCatcher", "EfirBindCatcher");
+        try { bindCatcher.canfocus = true; } catch (ec) {}
+        var bindsTop = mk("Panel", bindsView, "", "EfirSubTop");
+        var bindsTitle = mk("Label", bindsTop, "", "EfirSubTitle");
+        mk("Panel", bindsTop, "", "EfirSpacer");
+        var bindsBack = textButton(bindsTop, "EfirSubBack", "", function () { setView("radio"); });
+        var bindsList = mk("Panel", bindsView, "", "EfirBindsList");
+        var bindRows = {};
+        for (var bi = 0; bi < BIND_ACTIONS.length; bi++) {
+            (function (act) {
+                var row = mk("Panel", bindsList, "", "EfirBindRow");
+                var info = mk("Panel", row, "", "EfirBindInfo");
+                var bTitle = mk("Label", info, "", "EfirBindTitle");
+                var bDesc = mk("Label", info, "", "EfirBindDesc");
+                var keyBtn = mk("Button", row, "EfirBind_" + act.id, "EfirBindKey");
+                var keyLabel = mk("Label", keyBtn, "", "EfirBindKeyLabel");
+                on(keyBtn, "onactivate", function () { startCapture(act.id); });
+                var clrBtn = iconButton(row, "EfirBindClear", "EfirSearchClearIcon", function () { setBind(act.id, ""); });
+                bindRows[act.id] = { title: bTitle, desc: bDesc, keyBtn: keyBtn, keyLabel: keyLabel, clr: clrBtn };
+            })(BIND_ACTIONS[bi]);
+        }
+        var bindFoot = mk("Panel", bindsView, "", "EfirBindFoot");
+        var bindNote = mk("Label", bindFoot, "", "EfirBindNote");
+        var bindsClear = textButton(bindFoot, "EfirEqAction", "", clearBinds);
+
+        // Подокно эквалайзера (EQify)
+        var eqView = mk("Panel", win, "EfirEqView", "EfirSubView");
+        eqView.style.visibility = "collapse";
+        var eqTop = mk("Panel", eqView, "", "EfirSubTop");
+        var eqTitle = mk("Label", eqTop, "", "EfirSubTitle");
+        var eqToggle = textButton(eqTop, "EfirEqToggle", "", toggleEq);
+        var eqPresetsRow = mk("Panel", eqTop, "", "EfirEqPresets");
+        var eqPresetBtns = {};
+        for (var pi = 0; pi < EQ_PRESETS.length; pi++) {
+            (function (pr) {
+                var pb = mk("Button", eqPresetsRow, "EfirEqPreset_" + pr.id, "EfirEqPreset");
+                var pl = mk("Label", pb, "", "EfirEqPresetLabel");
+                on(pb, "onactivate", function () { applyPreset(pr, pr.id); });
+                eqPresetBtns[pr.id] = { btn: pb, label: pl };
+            })(EQ_PRESETS[pi]);
+        }
+        var eqStatus = mk("Label", eqTop, "", "EfirEqStatus");
+        mk("Panel", eqTop, "", "EfirSpacer");
+        var eqBack = textButton(eqTop, "EfirSubBack", "", function () { setView("radio"); });
+
+        var eqGraph = mk("Panel", eqView, "", "EfirEqGraph");
+        function makeEqColumn(parent, clsName, slicesCount, stepVal, maxDb, isEdge, onPick, onResetCol) {
+            var col = mk("Panel", parent, "", clsName + (isEdge ? " EfirEqColEdge" : ""));
+            var val = mk("Label", col, "", "EfirEqVal");
+            var box = mk("Panel", col, "", "EfirEqTrackBox");
+            mk("Panel", box, "", "EfirEqTrack").hittest = false;
+            mk("Panel", box, "", "EfirEqZero").hittest = false;
+            var fill = mk("Panel", box, "", "EfirEqFill");
+            fill.hittest = false;
+            var dot = mk("Panel", box, "", "EfirEqDot");
+            dot.hittest = false;
+            var slicesBox = mk("Panel", box, "", "EfirEqSlices");
+            for (var si = 0; si < slicesCount; si++) {
+                (function (dbVal) {
+                    var sl = mk("Panel", slicesBox, "", "EfirEqSlice");
+                    on(sl, "onactivate", function () { onPick(dbVal); });
+                })(maxDb - si * stepVal);
+            }
+            var hzBtn = mk("Button", col, "", "EfirEqHzBtn");
+            var hz = mk("Label", hzBtn, "", "EfirEqHz");
+            on(hzBtn, "onactivate", onResetCol);
+            return { val: val, fill: fill, dot: dot, hz: hz };
+        }
+        var eqPre = makeEqColumn(eqGraph, "EfirEqPreCol", 13, 2, 12, false, setEqPreamp, function () { setEqPreamp(0); });
+        var eqScale = mk("Panel", eqGraph, "", "EfirEqScale");
+        var scaleVals = ["+16", "+8", "0", "-8", "-16"];
+        for (var sci = 0; sci < scaleVals.length; sci++) {
+            text(mk("Label", eqScale, "", "EfirEqScaleNum"), scaleVals[sci]);
+        }
+        var eqColsPanel = mk("Panel", eqGraph, "", "EfirEqCols");
+        var eqCols = [];
+        for (var ci = 0; ci < 11; ci++) {
+            (function (bandIdx) {
+                var cUi = makeEqColumn(eqColsPanel, "EfirEqCol", 17, 2, 16, bandIdx === 0 || bandIdx === 10,
+                    function (db) { setEqBand(bandIdx, db); },
+                    function () { setEqBand(bandIdx, 0); });
+                text(cUi.hz, EQ_HZ[bandIdx]);
+                eqCols.push(cUi);
+            })(ci);
+        }
+
+        var eqBottom = mk("Panel", eqView, "", "EfirEqBottom");
+        var eqNameBox = mk("Panel", eqBottom, "", "EfirEqNameBox");
+        var eqName = null;
+        var eqNameHint = null;
+        try {
+            eqName = $.CreatePanel("TextEntry", eqNameBox, "EfirEqName");
+            eqName.AddClass("EfirEqName");
+            try { eqName.SetMaxChars(24); } catch (en1) {}
+            on(eqName, "ontextentrychange", onEqName);
+            eqNameHint = mk("Label", eqNameBox, "", "EfirEqNameHint");
+            eqNameHint.hittest = false;
+        } catch (en2) { eqName = null; }
+        var eqSaveBtn = textButton(eqBottom, "EfirEqAction", "", function () { savePreset(); });
+        var eqSaved = mk("Panel", eqBottom, "", "EfirEqSaved");
+        var eqDelBtn = textButton(eqBottom, "EfirEqAction", "", deletePreset);
+        var eqResetBtn = textButton(eqBottom, "EfirEqAction", "", resetEq);
 
         // Строка диагностики, под ней полоса движка: страница пишет в ней своё состояние, а если
         // игра не даёт включить звук без клика, становится большой зелёной кнопкой. Полоса стоит
@@ -1550,12 +2120,40 @@
         ui.sub = sub;
         ui.langRu = langRu;
         ui.langEn = langEn;
+        ui.bindsBtn = bindsBtn;
+        ui.bindsBtnLabel = bindsBtnLabel;
+        ui.eqBtn = eqBtn;
+        ui.eqBtnLabel = eqBtnLabel;
         ui.searchBox = searchBox;
         ui.search = search;
         ui.searchHint = hint;
+        ui.body = body;
         ui.cats = catsPanel;
-        ui.auto = auto;
-        ui.autoLabel = autoLabel;
+        ui.bindsView = bindsView;
+        ui.bindCatcher = bindCatcher;
+        ui.bindsTitle = bindsTitle;
+        ui.bindsBackLabel = bindsBack.label;
+        ui.bindsClearLabel = bindsClear.label;
+        ui.bindRows = bindRows;
+        ui.bindNote = bindNote;
+        ui.eqView = eqView;
+        ui.eqTitle = eqTitle;
+        ui.eqToggle = eqToggle.btn;
+        ui.eqToggleLabel = eqToggle.label;
+        ui.eqPresetBtns = eqPresetBtns;
+        ui.eqStatus = eqStatus;
+        ui.eqBackLabel = eqBack.label;
+        ui.eqPre = eqPre;
+        ui.eqCols = eqCols;
+        ui.eqNameBox = eqNameBox;
+        ui.eqName = eqName;
+        ui.eqNameHint = eqNameHint;
+        ui.eqSaveLabel = eqSaveBtn.label;
+        ui.eqSaved = eqSaved;
+        ui.eqSavedChips = [];
+        ui.eqDelBtn = eqDelBtn.btn;
+        ui.eqDelLabel = eqDelBtn.label;
+        ui.eqResetLabel = eqResetBtn.label;
         ui.diag = diag;
         ui.askLabel = askLabel;
         ui.screen = screen;
@@ -1617,6 +2215,7 @@
             }
         }
         onSearch();
+        onEqName();
         refreshNow();
         later(0.25, poll);
     }
@@ -1649,6 +2248,7 @@
     function close() {
         if (!isOpen) { return; }
         isOpen = false;
+        capturing = "";
         if (valid(ui.root)) {
             ui.root.style.visibility = "collapse";
             ui.root.RemoveClass("EfirOpen");
@@ -1727,6 +2327,7 @@
         applyCaps();
         loadLocal();
         buildCats();
+        syncGlobalBinds();
         if (S.on) {
             desiredKey = newKey(S.last);
             later(1.0, function () { engineSync(false); });
@@ -1762,6 +2363,16 @@
         toggleFav: toggleFav,
         setCat: setCat,
         setLang: setLang,
+        setView: setView,
+        toggleEq: toggleEq,
+        setEqPreamp: setEqPreamp,
+        setEqBand: setEqBand,
+        applyPreset: applyPreset,
+        savePreset: savePreset,
+        deletePreset: deletePreset,
+        resetEq: resetEq,
+        setBind: setBind,
+        clearBinds: clearBinds,
         desired: desired,
         statusText: statusText
     };

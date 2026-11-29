@@ -70,7 +70,7 @@ function fakePage(P, boot) {
       P.title(panel, 'EFIR' + JSON.stringify({
         n: ++n, a: acked, b: boot, q: q === undefined ? 'c' : q, g: s.g, cl: s.cl,
         k: s.k, s: s.s, i: 0, h: 0, t: s.t, e: s.e, w: 0, c: 'ma', x: 0,
-        d: 'cr126 act0 vis net00', pv: PV,
+        d: 'cr126 act0 vis net00', pv: PV, eq: s.eq || '',
       }));
     },
   };
@@ -505,7 +505,7 @@ test('VPK: маркер в начале, имена файлов, ссылки �
     assert.ok(!script.includes(Buffer.from(mark)), `в скрипте осталась неподставленная заглушка ${mark}`);
   }
   const styles = Buffer.from(files.find((f) => f.path === 'panorama/styles/efir.vcss_c').data);
-  for (const name of ['.EfirScreen', '.EfirEngine', '.EfirAskLabel', '.EfirWindow.EfirAsk', '.EfirLang', '.EfirStepH', '.EfirStepV']) {
+  for (const name of ['.EfirScreen', '.EfirEngine', '.EfirAskLabel', '.EfirWindow.EfirAsk', '.EfirLang', '.EfirHdrBtn', '.EfirStepH', '.EfirStepV', '.EfirSubView', '.EfirBindRow', '.EfirEqDot']) {
     assert.ok(styles.includes(Buffer.from(name)), `в стилях нет ${name}`);
   }
 });
@@ -578,7 +578,7 @@ test('efir.js: переключение языка RU/EN, сохранение �
   assert.equal(btnEn.BHasClass('EfirLangOn'), true);
   assert.equal(btnRu.BHasClass('EfirLangOn'), false);
   assert.match(root.byClass('EfirSubtitle')[0].text, /^radio · \d+ stations$/);
-  assert.equal(root.byClass('EfirAutoLabel')[0].text, 'Auto-play on launch: off');
+  assert.equal(root.byClass('EfirAuto').length, 0);
   assert.equal(root.byClass('EfirRandom')[0].byClass('EfirBtnLabel')[0].text, 'RANDOM');
   assert.ok(api.cats().some((c) => c.title === 'Soundtracks & Games'), 'жанр не перевёлся на EN');
   assert.ok(diag.text.includes('engine: '), diag.text);
@@ -612,4 +612,115 @@ test('efir.js: переключение языка RU/EN, сохранение �
   enBoot.P.advance(1.0);
   assert.equal(enBoot.api.state.lang, 'en');
   assert.ok(enBoot.api.cats().some((c) => c.title === 'All stations'));
+});
+
+test('efir.js: глобальные бинды (play/random/громкость) и эквалайзер (EQify) с пресетами', () => {
+  const { P, api } = start();
+  P.advance(1.0);
+  const { root } = openWindow(P);
+  const eng = engineOf(P);
+  P.advance(0.6);
+  const page = fakePage(P, 'b1');
+  page.say({ q: 'h' });
+
+  // Переключение вкладок в шапке
+  const bindsBtn = root.FindChildTraverse('EfirBindsBtn');
+  const eqBtn = root.FindChildTraverse('EfirEqBtn');
+  assert.ok(bindsBtn && eqBtn, 'кнопки Бинды / EQ не найдены в шапке');
+
+  bindsBtn.fire('onactivate');
+  assert.equal(root.FindChildTraverse('EfirBindsView').style.visibility, 'visible');
+  assert.equal(root.byClass('EfirBody')[0].style.visibility, 'collapse');
+
+  // Захват клавиши через EfirBindCatcher и отмена по Esc
+  const playBindBtn = root.FindChildTraverse('EfirBind_play');
+  playBindBtn.fire('onactivate');
+  assert.ok(playBindBtn.BHasClass('EfirBindWait'));
+  P.handlers.find((h) => h.panel === root.FindChildTraverse('EfirBindCatcher') && h.event === 'key:key_escape').fn();
+  assert.equal(playBindBtn.BHasClass('EfirBindWait'), false);
+
+  playBindBtn.fire('onactivate');
+  P.handlers.find((h) => h.panel === root.FindChildTraverse('EfirBindCatcher') && h.event === 'key:key_f8').fn();
+  assert.equal(api.state.binds.play, 'key_f8');
+
+  api.setBind('random', 'key_f9');
+  api.setBind('volUp', 'key_pad_plus');
+  api.setBind('volDown', 'key_pad_minus');
+
+  // Закрываем окно и жмём глобальные бинды ("" namespace)
+  api.close();
+  assert.equal(api.isOpen(), false);
+  const fireGlobal = (key) => {
+    const h = P.handlers.find((x) => x.panel === '' && x.event === `key:${key}`);
+    assert.ok(h, `не зарегистрирован глобальный бинд ${key}`);
+    h.fn();
+  };
+  fireGlobal('key_pad_plus');
+  assert.equal(api.state.vol, 55);
+  fireGlobal('key_pad_minus');
+  assert.equal(api.state.vol, 50);
+  fireGlobal('key_f9');
+  assert.equal(api.state.on, true);
+  const randId = api.state.last;
+  assert.ok(randId);
+  fireGlobal('key_f8');
+  assert.equal(api.state.on, false);
+  fireGlobal('key_f8');
+  assert.equal(api.state.on, true);
+  assert.equal(api.state.last, randId);
+
+  // Во время ввода в поиске бинд не должен срабатывать
+  api.open();
+  const search = root.FindChildTraverse('EfirSearch');
+  search.BHasKeyFocus = () => true;
+  fireGlobal('key_f8');
+  assert.equal(api.state.on, true);
+  search.BHasKeyFocus = () => false;
+
+  // Эквалайзер: вкладка, слайдеры, пресеты, пользовательский пресет и отправка в engine
+  eqBtn.fire('onactivate');
+  assert.equal(root.FindChildTraverse('EfirEqView').style.visibility, 'visible');
+  assert.equal(root.byClass('EfirEqCol').length, 11);
+  assert.equal(root.byClass('EfirEqPreCol').length, 1);
+
+  assert.equal(api.desired().eq, undefined, 'когда EQ выключен, поле eq не должно лишний раз слаться');
+  root.FindChildTraverse('EfirEqPreset_bass').fire('onactivate');
+  assert.equal(api.state.eq.on, true);
+  assert.equal(api.state.eq.b[1], 12);
+  P.advance(0.2);
+  const sentEq = last(eng, 'engine').o.eq;
+  assert.equal(sentEq.on, true);
+  assert.equal(sentEq.b[1], 12);
+
+  // Предупреждение о CORS от движка видно в UI
+  page.say({ eq: 'nocors' });
+  assert.ok(root.byClass('EfirEqStatus')[0].BHasClass('EfirEqCorsWarn'));
+
+  // Сохранение и удаление пользовательского пресета
+  api.setEqPreamp(4);
+  api.setEqBand(0, 14);
+  api.savePreset('MyBass');
+  assert.equal(api.state.eq.saved.length, 1);
+  assert.equal(api.state.eq.saved[0].n, 'MyBass');
+  assert.equal(api.state.eq.saved[0].b[0], 14);
+
+  api.resetEq();
+  assert.equal(api.state.eq.on, false);
+  assert.equal(api.state.eq.b[0], 0);
+
+  // Пресет остаётся и применяется обратно, а потом удаляется
+  root.byClass('EfirEqSaved')[0].byClass('EfirEqPreset')[0].fire('onactivate');
+  assert.equal(api.state.eq.b[0], 14);
+  assert.equal(api.state.eq.on, true);
+  api.deletePreset();
+  assert.equal(api.state.eq.saved.length, 0);
+  api.savePreset('MyBass');
+
+  // Сохраняются binds и eq в EfirStore
+  P.advance(2.5);
+  const store = P.hud.FindChildTraverse('EfirStore');
+  P.title(store, 'EFIRS' + JSON.stringify({ t: 'data', a: 0, v: '' }));
+  const saved = sent(store, 'store').find((m) => m.o.t === 'set');
+  assert.equal(saved.o.d.binds.play, 'key_f8');
+  assert.equal(saved.o.d.eq.saved[0].n, 'MyBass');
 });

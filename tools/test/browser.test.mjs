@@ -174,10 +174,19 @@ test('страница движка в Chromium: команды в хеше, з�
 
 test('страница движка в Chromium: звук без клика, если браузер разрешает', { skip }, async (t) => {
   const s = await site();
+  const http = await import('node:http');
+  const noCorsSrv = http.createServer((req, res) => {
+    const body = wav(30);
+    res.writeHead(200, { 'Content-Type': 'audio/wav', 'Content-Length': body.length, 'Cache-Control': 'no-store' });
+    res.end(body);
+  });
+  await new Promise((r) => noCorsSrv.listen(0, '127.0.0.1', r));
+  const noCorsUrl = `http://127.0.0.1:${noCorsSrv.address().port}/nocors.wav`;
   const b = await launch('no-user-gesture-required');
   t.after(async () => {
     await b.close();
     s.server.close();
+    noCorsSrv.close();
   });
 
   // Станция прямо в адресе при загрузке: так мод продолжает радио после смены карты
@@ -218,6 +227,23 @@ test('страница движка в Chromium: звук без клика, е�
   assert.equal(lgEn.b, h1.b);
   assert.ok((await b.run("document.getElementById('b').textContent")).includes('ENABLE AUDIO'));
   assert.ok((await b.run("document.getElementById('h').textContent")).includes('No sound?'));
+
+  // Эквалайзер Web Audio (EQify): работает поверх HLS (blob) и прямых потоков
+  const eqCfg = { on: true, p: 4, b: [10, 12, 8, 4, 0, 0, 0, 0, 2, 2, 2] };
+  await b.goto(s.page + hash(11, { k: 'hls:1:1', u: s.hls, v: 0.5, m: false, p: true, eq: eqCfg }));
+  const eqHls = await b.until('EQ на HLS', (x) => x.a === 11 && x.s === 'playing' && x.eq === 'on', 8000);
+  assert.equal(eqHls.eq, 'on');
+  const eqT1 = await b.run("document.getElementById('aeq').currentTime");
+  await sleep(600);
+  const eqT2 = await b.run("document.getElementById('aeq').currentTime");
+  assert.ok(eqT2 > eqT1, `EQ звук на aeq не идёт: ${eqT1} -> ${eqT2}`);
+
+  // Поток без CORS при включённом EQ автоматически откатывается на обычный <audio id="a">
+  await b.goto(s.page + hash(12, { k: 'nc:1:1', u: [{ u: noCorsUrl, c: '' }], v: 0.5, m: false, p: true, eq: eqCfg }));
+  const nc = await b.until('откат без CORS', (x) => x.a === 12 && x.s === 'playing', 8000);
+  assert.equal(nc.eq, 'nocors');
+  const ncPaused = await b.run("document.getElementById('a').paused");
+  assert.equal(ncPaused, false);
 });
 
 /** Собирает сообщения страницы памяти из заголовков так же, как это делает efir.js. */

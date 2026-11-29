@@ -4,13 +4,15 @@
 
 Внутри VPK: замена файла `panorama/layout/base_hud.xml`, один скрипт и одна таблица стилей. Звук воспроизводит встроенный в игру Chromium (`CitadelHTMLPanel`). С обновления Deadlock 1 октября 2026 года он открывает только https-адреса, поэтому страницу со звуком мод загружает с GitHub Pages: `https://iselinnn.github.io/deadlock/engine.html`. Для радио нужен интернет с доступом к `github.io`.
 
-In English: DL Radio (formerly Efir) is an in-game radio mod for Deadlock accessible from the Esc menu, featuring Russian stations plus Cyberpunk 2077 and GTA VI game stations. Download `pak77_dir.vpk` from [Releases](https://github.com/Iselinnn/deadlock/releases/latest) and add it in Deadlock Mod Manager with Add Local Mod. The interface supports **RU / EN** switching right in the top bar (and auto-selects English when the game is not set to Russian).
+In English: DL Radio (formerly Efir) is an in-game radio mod for Deadlock accessible from the Esc menu, featuring Russian stations plus Cyberpunk 2077 and GTA VI game stations. Download `pak77_dir.vpk` from [Releases](https://github.com/Iselinnn/deadlock/releases/latest) and add it in Deadlock Mod Manager with Add Local Mod. The interface supports **RU / EN** switching right in the top bar (and auto-selects English when the game is not set to Russian), **Global Keybinds** (play/stop toggle, random station, volume up/down), and an **11-band Equalizer** with presets.
 
 ## Возможности
 
 - каталог радиостанций: российские станции, а также станции игр (Cyberpunk 2077, GTA III / IV / VI и другие)
 - поддержка обычных потоков (MP3, AAC, OGG, Opus, FLAC), HLS (`.m3u8` через MediaSource) и плейлистов треков
 - переключатель языка **RU / EN** в шапке окна (плюс автовыбор английского при нерусском языке игры)
+- **Эквалайзер** (11 полос `20–20k Гц`, усиление `Preamp`, готовые пресеты и сохранение своих пресетов, авто-откат для станций без CORS)
+- **Бинды клавиш** (включение/пауза, случайная станция, громкость `+5%`/`-5%`) прямо в шапке DL Radio
 - категории по жанрам слева: поп, рок, шансон, ретро, танцевальная, рэп, джаз, классика, разговорное и другие
 - поиск по названию и городу
 - избранное (звёздочка) и недавние станции
@@ -18,8 +20,7 @@ In English: DL Radio (formerly Efir) is an in-game radio mod for Deadlock access
 - громкость с шагом 5% и отключение звука
 - название трека, если станция его передаёт
 - автоматическое переподключение при обрыве потока
-- после смены карты радио включается снова; если игра требует клик для звука, понадобится ещё один клик в окне радио
-- избранное, громкость и последняя станция сохраняются между запусками игры
+- избранное, громкость, язык, бинды, эквалайзер и последняя станция сохраняются между запусками игры
 
 ## Установка
 
@@ -89,7 +90,7 @@ install.bat "D:\SteamLibrary\steamapps\common\Deadlock"
 
 ## Известные ограничения
 
-- В игре проверено главное: ветка 0.1.3+ и 0.1.4 включают звук (в том числе станции Cyberpunk 2077 и GTA VI); в версии 0.1.5 исправлено выравнивание строки поиска и кнопок `-`/`+` громкости и добавлен переключатель языка `RU / EN`. Остальные сценарии проверялись модульными тестами и в настольном Chromium. Версии 0.1.0, 0.1.1 и 0.1.2 в игре звук не включали, ставить их не нужно.
+- В игре проверено главное: ветки 0.1.3–0.1.5 включают звук и интерфейс; в версии 0.1.6 добавлены 11-полосный эквалайзер (Web Audio с пресетами и безопасным откатом без CORS) и бинды клавиш (кнопками «Бинды» и «Эквалайзер» в шапке окна), а убрана вводящая в заблуждение галочка автозапуска без клика. Остальные сценарии проверялись модульными тестами и в настольном Chromium. Версии 0.1.0, 0.1.1 и 0.1.2 в игре звук не включали, ставить их не нужно.
 - Встроенный Chromium открывает только https-адреса, поэтому станции без https-потока в игре не видны, а без доступа к `github.io` радио не запустится.
 - Встроенный Chromium может не включать звук, пока по странице не кликнули. Тогда полоса в окне радио становится зелёной кнопкой, и клик по ней нужен после каждого нового матча.
 - Файл `base_hud.xml` может заменять только один мод. «DL Radio» конфликтует с другими модами, которые заменяют этот файл: Lockify, Deadlock Radio (dlmusic) и похожими.
