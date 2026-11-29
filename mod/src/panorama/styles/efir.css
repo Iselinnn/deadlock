@@ -186,6 +186,63 @@
 	height: 100%;
 }
 
+.EfirLang
+{
+	height: 44px;
+	vertical-align: center;
+	flow-children: right;
+	padding: 3px;
+	margin: 0px 12px 0px 12px;
+	background-color: #00000066;
+	border: 1px solid #ffefd733;
+	border-radius: 4px;
+}
+
+.EfirLangBtn
+{
+	min-width: 40px;
+	height: 100%;
+	padding: 0px 10px 0px 10px;
+	border-radius: 3px;
+	background-color: transparent;
+	border: 1px solid transparent;
+	transition-property: background-color;
+	transition-duration: 0.1s;
+}
+
+.EfirLangBtn:hover
+{
+	background-color: #ffefd718;
+}
+
+.EfirLangBtn.EfirLangOn
+{
+	background-color: #69e79928;
+	border: 1px solid #69e79977;
+}
+
+.EfirLangLabel
+{
+	font-family: Radiance, Noto Sans, sans-serif;
+	font-size: 14px;
+	font-weight: bold;
+	letter-spacing: 0px;
+	color: #ffefd788;
+	horizontal-align: center;
+	vertical-align: center;
+	text-align: center;
+}
+
+.EfirLangBtn:hover .EfirLangLabel
+{
+	color: #ffefd7;
+}
+
+.EfirLangBtn.EfirLangOn .EfirLangLabel
+{
+	color: #a8ffc9;
+}
+
 .EfirSearchBox
 {
 	width: 380px;
@@ -224,7 +281,7 @@
 	width: fill-parent-flow( 1.0 );
 	height: 100%;
 	vertical-align: center;
-	padding: 0px 8px 0px 8px;
+	padding: 9px 8px 0px 8px;
 	font-family: Noto Sans, Radiance, Arial, sans-serif;
 	font-size: 19px;
 	color: #ffefd7;
@@ -817,7 +874,9 @@
 {
 	width: 32px;
 	height: 40px;
+	flow-children: none;
 	vertical-align: center;
+	padding: 0px;
 	border-radius: 4px;
 	background-color: #ffefd710;
 	border: 1px solid #ffefd722;
@@ -830,9 +889,34 @@
 	background-color: #ffefd726;
 }
 
-.EfirStep .EfirBtnLabel
+.EfirStepH,
+.EfirStepV
 {
-	font-size: 20px;
+	background-color: #ffefd7cc;
+	horizontal-align: center;
+	vertical-align: center;
+	transition-property: background-color;
+	transition-duration: 0.1s;
+}
+
+.EfirStepH
+{
+	width: 12px;
+	height: 2px;
+	border-radius: 1px;
+}
+
+.EfirStepV
+{
+	width: 2px;
+	height: 12px;
+	border-radius: 1px;
+}
+
+.EfirStep:hover .EfirStepH,
+.EfirStep:hover .EfirStepV
+{
+	background-color: #ffefd7;
 }
 
 .EfirVolTrack
@@ -884,7 +968,7 @@
 
 .EfirVolLabel
 {
-	width: 52px;
+	width: 66px;
 	font-family: Radiance, Noto Sans, sans-serif;
 	font-size: 16px;
 	font-weight: bold;

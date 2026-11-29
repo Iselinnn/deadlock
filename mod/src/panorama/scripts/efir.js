@@ -24,6 +24,178 @@
     G.__efirGen = (G.__efirGen || 0) + 1;
     var GEN = G.__efirGen;
 
+    var GENRE_EN = {
+        pop: "Pop", rock: "Rock", metal: "Metal", chanson: "Chanson", retro: "Retro",
+        dance: "Dance & Electronic", rap: "Rap & Hip-Hop", jazz: "Jazz & Blues",
+        classical: "Classical", relax: "Chill & Lounge", talk: "Talk & News",
+        kids: "Kids", folk: "Folk & Ethnic", humor: "Comedy", religion: "Religion",
+        sport: "Sports", soundtrack: "Soundtracks & Games", regional: "Regional", other: "Other"
+    };
+
+    var STR = {
+        ru: {
+            askLabel: "ЧТОБЫ ВКЛЮЧИТЬ ЗВУК, НАЖМИТЕ НА ЗЕЛЁНУЮ ПОЛОСУ НИЖЕ",
+            askStatus: "Нажмите на зелёную полосу выше: без клика игра не включает звук",
+            diagHint: "Нет звука: кликните по полосе ниже. Не помогло: приложите снимок этого окна к сообщению об ошибке. ",
+            escClick: "нужен клик в окне радио",
+            sub: function (n) { return "радио · " + n + " станций"; },
+            searchHint: "Поиск станции или города",
+            searchHead: "ПОИСК",
+            random: "СЛУЧАЙНАЯ",
+            muted: "ВЫКЛ",
+            autoOn: "Включать при входе в игру: да",
+            autoOff: "Включать при входе в игру: нет",
+            more: function (n) { return "ПОКАЗАТЬ ЕЩЁ (осталось " + n + ")"; },
+            catAll: "Все станции",
+            catFav: "Избранное",
+            catRec: "Недавние",
+            emptyNoCat: "Каталог станций пуст",
+            emptySearch: "Ничего не найдено",
+            emptyFav: "Нажмите на звезду слева от станции, и она появится здесь",
+            emptyRec: "Здесь появятся станции, которые вы включали",
+            emptyOther: "Здесь пока пусто",
+            stPick: "Выберите станцию из списка",
+            stStopped: "Остановлено",
+            stNoHttps: "Станция недоступна: игра открывает только https-потоки",
+            stEngFail: "Звуковой движок не создан",
+            stStarting: "Запуск...",
+            stLoadFail: "Страница движка не загружается: нужен интернет и доступ к github.io",
+            stLoading: function (s) { return "Загрузка страницы движка, " + s + " с"; },
+            stResend: "Движок не отвечает на команды, пробую ещё раз",
+            stConnecting: "Подключение...",
+            stOnAir: "В эфире",
+            stBuffering: "Буферизация...",
+            stErrFormat: "Поток не открылся: станция недоступна или формат не подходит",
+            stErrDown: "Станция не отвечает",
+            stRetryIn: function (s) { return ", повтор через " + s + " с"; },
+            storeNone: "нет",
+            storeNoReply: "нет ответа",
+            storeFail: "сбой ",
+            storeOk: "ок",
+            storePending: function (a, b) { return "не подтверждено " + a + "/" + b; },
+            storeErrDefault: "ошибка",
+            storeTooBig: "слишком много данных",
+            engFailHud: "нет панели HUD",
+            seenOther: "прочее",
+            seenEmpty: "(пусто)",
+            badResp: function (n) { return "ответ не разобран, знаков " + n; },
+            retryNoResp: function (s, seen) { return "нет ответа " + s + " с (" + (seen || "заголовков нет") + ")"; },
+            retryBlank: "пустая страница вместо движка",
+            retryNoAck: function (seq, ack) { return "команда " + seq + " без ответа, принято " + ack; },
+            diagHead: "движок: ",
+            diagNotCreated: "не создан",
+            diagNotStarted: "не запущен",
+            diagNoTitles: "заголовков нет",
+            diagTitles: "заголовки: ",
+            diagLoading: function (s, t) { return "страница грузится " + s + " с, " + t; },
+            diagPage: function (pv, age) { return "страница " + pv + ", " + age + " с"; },
+            diagCmds: function (seq, ack, via) { return "; команд " + seq + ", принято " + ack + (via ? " (" + via + ")" : ""); },
+            diagAudioAllow: "разрешён",
+            diagAudioClick: "нужен клик",
+            diagAudioCheck: "проверка",
+            diagAudio: function (g, cl) { return "; звук: " + g + ", кликов " + cl; },
+            diagFormats: function (c, http) { return "; форматы " + c + (http ? "" : ", без http"); },
+            diagAgo: function (s) { return "; ответ " + s + " с назад"; },
+            diagLoads: function (l, b) { return "; загрузок " + l + "/" + b; },
+            diagFail: "; сбой: ",
+            diagEarlier: "; раньше: ",
+            diagMemory: "; память: ",
+            diagPanel: "; панель: ",
+            diagMod: "; мод "
+        },
+        en: {
+            askLabel: "TO ENABLE AUDIO, CLICK THE GREEN BAR BELOW",
+            askStatus: "Click the green bar above: the game requires a click for audio",
+            diagHint: "No audio: click the bar below. Still silent? Attach a screenshot of this window to a bug report. ",
+            escClick: "click in radio window",
+            sub: function (n) { return "radio · " + n + (n === 1 ? " station" : " stations"); },
+            searchHint: "Search station or city",
+            searchHead: "SEARCH",
+            random: "RANDOM",
+            muted: "MUTED",
+            autoOn: "Auto-play on launch: on",
+            autoOff: "Auto-play on launch: off",
+            more: function (n) { return "SHOW MORE (" + n + " left)"; },
+            catAll: "All stations",
+            catFav: "Favorites",
+            catRec: "Recent",
+            emptyNoCat: "Station catalog is empty",
+            emptySearch: "Nothing found",
+            emptyFav: "Click the star next to a station to add it to favorites",
+            emptyRec: "Stations you play will appear here",
+            emptyOther: "Nothing here yet",
+            stPick: "Select a station from the list",
+            stStopped: "Stopped",
+            stNoHttps: "Station unavailable: game only allows https streams",
+            stEngFail: "Audio engine failed to start",
+            stStarting: "Starting...",
+            stLoadFail: "Engine page failed to load: check internet and access to github.io",
+            stLoading: function (s) { return "Loading audio engine, " + s + "s"; },
+            stResend: "Engine not responding, retrying...",
+            stConnecting: "Connecting...",
+            stOnAir: "On air",
+            stBuffering: "Buffering...",
+            stErrFormat: "Stream failed: station offline or unsupported format",
+            stErrDown: "Station not responding",
+            stRetryIn: function (s) { return ", retry in " + s + "s"; },
+            storeNone: "none",
+            storeNoReply: "no reply",
+            storeFail: "error ",
+            storeOk: "ok",
+            storePending: function (a, b) { return "pending " + a + "/" + b; },
+            storeErrDefault: "error",
+            storeTooBig: "data too large",
+            engFailHud: "no HUD panel",
+            seenOther: "other",
+            seenEmpty: "(empty)",
+            badResp: function (n) { return "unparsed reply, len " + n; },
+            retryNoResp: function (s, seen) { return "no reply " + s + "s (" + (seen || "no titles") + ")"; },
+            retryBlank: "blank page instead of engine",
+            retryNoAck: function (seq, ack) { return "cmd " + seq + " unacked, acked " + ack; },
+            diagHead: "engine: ",
+            diagNotCreated: "not created",
+            diagNotStarted: "not started",
+            diagNoTitles: "no titles",
+            diagTitles: "titles: ",
+            diagLoading: function (s, t) { return "page loading " + s + "s, " + t; },
+            diagPage: function (pv, age) { return "page " + pv + ", " + age + "s"; },
+            diagCmds: function (seq, ack, via) { return "; cmds " + seq + ", acked " + ack + (via ? " (" + via + ")" : ""); },
+            diagAudioAllow: "allowed",
+            diagAudioClick: "click needed",
+            diagAudioCheck: "checking",
+            diagAudio: function (g, cl) { return "; audio: " + g + ", clicks " + cl; },
+            diagFormats: function (c, http) { return "; formats " + c + (http ? "" : ", no http"); },
+            diagAgo: function (s) { return "; reply " + s + "s ago"; },
+            diagLoads: function (l, b) { return "; loads " + l + "/" + b; },
+            diagFail: "; fail: ",
+            diagEarlier: "; earlier: ",
+            diagMemory: "; memory: ",
+            diagPanel: "; panel: ",
+            diagMod: "; mod "
+        }
+    };
+
+    function defaultLang() {
+        try {
+            if (typeof $.Language === "function") {
+                var l = String($.Language() || "").toLowerCase();
+                if (l) { return l === "russian" ? "ru" : "en"; }
+            }
+        } catch (e) {}
+        return "ru";
+    }
+
+    function tr(key, a, b, c) {
+        var pack = STR[S && S.lang === "en" ? "en" : "ru"];
+        var v = pack[key];
+        return typeof v === "function" ? v(a, b, c) : v;
+    }
+
+    function genreTitle(g) {
+        if (!g) { return ""; }
+        return (S && S.lang === "en" && GENRE_EN[g.key]) ? GENRE_EN[g.key] : g.title;
+    }
+
     // ------------------------------------------------------------------
     // Мелочи
     // ------------------------------------------------------------------
@@ -197,9 +369,10 @@
     // ------------------------------------------------------------------
     // Состояние и сохранение
     // ------------------------------------------------------------------
-    var S = { vol: 50, muted: false, on: false, last: "", fav: [], rec: [], cat: "all", auto: false, ts: 0 };
+    var S = { vol: 50, muted: false, on: false, last: "", fav: [], rec: [], cat: "all", auto: false, lang: defaultLang(), ts: 0 };
     var hadLocal = false;
     var touched = false;
+    var langTouched = false;
     var bootAt = Date.now();
 
     function idList(a, max) {
@@ -225,12 +398,13 @@
         S.rec = idList(o.rec, 12);
         if (typeof o.cat === "string") { S.cat = o.cat; }
         if (typeof o.auto === "boolean") { S.auto = o.auto; }
+        if (o.lang === "ru" || o.lang === "en") { S.lang = o.lang; }
         if (typeof o.ts === "number") { S.ts = o.ts; }
         return true;
     }
 
     function snapshot() {
-        return { v: 1, vol: S.vol, muted: S.muted, last: S.last, fav: S.fav, rec: S.rec, cat: S.cat, auto: S.auto, ts: S.ts };
+        return { v: 1, vol: S.vol, muted: S.muted, last: S.last, fav: S.fav, rec: S.rec, cat: S.cat, auto: S.auto, lang: S.lang, ts: S.ts };
     }
 
     // localStorage в Panorama живёт, пока запущена игра: этого хватает, чтобы пережить смену карты.
@@ -336,7 +510,7 @@
         var a = msg.a | 0;
         if (a > store.acked) { store.acked = a; }
         if (msg.t === "err") {
-            store.err = clean(msg.e || "ошибка").slice(0, 60);
+            store.err = clean(msg.e || tr("storeErrDefault")).slice(0, 60);
             return;
         }
         if (msg.t === "saved") {
@@ -360,11 +534,14 @@
                 }
                 saveLocal();
                 refreshAll();
+                engineSync(false);
             } else if (touched && !hadLocal) {
                 S.fav = idList(idList(o.fav, 500).concat(S.fav), 500);
                 S.rec = idList(S.rec.concat(idList(o.rec, 12)), 12);
+                if (!langTouched && (o.lang === "ru" || o.lang === "en")) { S.lang = o.lang; }
                 saveLocal();
                 refreshAll();
+                engineSync(false);
             }
         }
         storeSave();
@@ -374,7 +551,7 @@
         var url = STORE_URL + "#" + (store.seq + 1) + "." + b64(JSON.stringify(o));
         // Слишком длинный адрес игра может не принять: лучше не сохранить, чем сломать страницу.
         if (url.length > 28000) {
-            store.err = "слишком много данных";
+            store.err = tr("storeTooBig");
             return false;
         }
         store.seq++;
@@ -417,10 +594,10 @@
     }
 
     function storeText() {
-        if (!valid(store.panel)) { return "нет" + (store.err ? " (" + store.err + ")" : ""); }
-        if (!store.ready) { return "нет ответа"; }
-        if (store.err) { return "сбой " + store.err; }
-        return store.acked >= store.seq ? "ок" : "не подтверждено " + store.acked + "/" + store.seq;
+        if (!valid(store.panel)) { return tr("storeNone") + (store.err ? " (" + store.err + ")" : ""); }
+        if (!store.ready) { return tr("storeNoReply"); }
+        if (store.err) { return tr("storeFail") + store.err; }
+        return store.acked >= store.seq ? tr("storeOk") : tr("storePending", store.acked, store.seq);
     }
 
     // ------------------------------------------------------------------
@@ -435,9 +612,6 @@
     var ACK_MS = 4000;
     var GAP_MS = 150;
     var PING_MS = 30000;
-    var ASK_LABEL = "ЧТОБЫ ВКЛЮЧИТЬ ЗВУК, НАЖМИТЕ НА ЗЕЛЁНУЮ ПОЛОСУ НИЖЕ";
-    var ASK_STATUS = "Нажмите на зелёную полосу выше: без клика игра не включает звук";
-    var DIAG_HINT = "Нет звука: кликните по полосе ниже. Не помогло: приложите снимок этого окна к сообщению об ошибке. ";
     var eng = {
         panel: null, ready: false, created: 0, loads: 0, tries: 0, fail: "", api: "", inWindow: false,
         seq: 0, sentJson: "", sentAt: 0, resent: 0, queued: 0, acked: 0,
@@ -508,7 +682,7 @@
             var inWindow = valid(ui.screen);
             var parent = inWindow ? ui.screen : $.GetContextPanel();
             if (!parent) {
-                eng.fail = "нет панели HUD";
+                eng.fail = tr("engFailHud");
                 eng.tries++;
                 return;
             }
@@ -598,7 +772,8 @@
             u: st ? streamsFor(st) : [],
             v: S.vol / 100,
             m: !!S.muted,
-            p: !!st
+            p: !!st,
+            lg: S.lang
         };
     }
 
@@ -643,7 +818,7 @@
         var kinds = 0;
         var k;
         for (k in eng.seen) { kinds++; }
-        if (eng.seen[key] === undefined && kinds >= 6) { key = "прочее"; }
+        if (eng.seen[key] === undefined && kinds >= 6) { key = tr("seenOther"); }
         eng.seen[key] = (eng.seen[key] || 0) + 1;
         refreshNow();
     }
@@ -653,14 +828,14 @@
             // Чужой заголовок: имя страницы, пока она грузится, или about:blank, если игра не пустила
             // адрес.
             if (t === "about:blank" && eng.ready) { eng.blank = true; }
-            sawTitle(t.slice(0, 24) || "(пусто)");
+            sawTitle(t.slice(0, 24) || tr("seenEmpty"));
             return;
         }
         var m = null;
         try { m = JSON.parse(t.substring(4)); } catch (e) { m = null; }
         if (!m || typeof m !== "object") {
             // Ответ страницы не разобрался: похоже, заголовок дошёл до игры не целиком.
-            sawTitle("ответ не разобран, знаков " + t.length);
+            sawTitle(tr("badResp", t.length));
             return;
         }
         var b = String(m.b || "");
@@ -741,10 +916,10 @@
             if (need && engineDue(now)) { engineCreate(); }
         } else if (!eng.ready) {
             if (need && now - eng.created > LOAD_MS[Math.min(eng.tries, LOAD_MS.length - 1)]) {
-                engineRetry("нет ответа " + Math.round((now - eng.created) / 1000) + " с (" + (seenText() || "заголовков нет") + ")");
+                engineRetry(tr("retryNoResp", Math.round((now - eng.created) / 1000), seenText()));
             }
         } else if (eng.blank) {
-            if (need) { engineRetry("пустая страница вместо движка"); }
+            if (need) { engineRetry(tr("retryBlank")); }
         } else {
             engineSync(false);
             if (eng.acked < eng.seq) {
@@ -753,7 +928,7 @@
                         eng.resent++;
                         engineSend();
                     } else if (isOpen || !isLive()) {
-                        engineRetry("команда " + eng.seq + " без ответа, принято " + eng.acked);
+                        engineRetry(tr("retryNoAck", eng.seq, eng.acked));
                     }
                 }
             } else if (need && now - Math.max(eng.lastMsg, eng.sentAt) > (isOpen ? 10000 : PING_MS)) {
@@ -888,6 +1063,17 @@
         renderList();
     }
 
+    function setLang(l) {
+        if (l !== "ru" && l !== "en") { return; }
+        langTouched = true;
+        if (S.lang === l) { return; }
+        S.lang = l;
+        changed();
+        buildCats();
+        refreshAll();
+        engineSync(false);
+    }
+
     // ------------------------------------------------------------------
     // Списки
     // ------------------------------------------------------------------
@@ -937,12 +1123,12 @@
             }
         }
         cats = [
-            { id: "all", title: "Все станции", n: total },
-            { id: "fav", title: "Избранное", n: stationsOf("fav").length },
-            { id: "rec", title: "Недавние", n: stationsOf("rec").length }
+            { id: "all", title: tr("catAll"), n: total },
+            { id: "fav", title: tr("catFav"), n: stationsOf("fav").length },
+            { id: "rec", title: tr("catRec"), n: stationsOf("rec").length }
         ];
         for (i = 0; i < GENRES.length; i++) {
-            if (counts[i] > 0) { cats.push({ id: "g" + i, title: GENRES[i].title, n: counts[i] }); }
+            if (counts[i] > 0) { cats.push({ id: "g" + i, title: genreTitle(GENRES[i]), n: counts[i] }); }
         }
         var known = false;
         for (i = 0; i < cats.length; i++) {
@@ -978,7 +1164,7 @@
     }
 
     function metaOf(st) {
-        var g = st.g.length && GENRES[st.g[0]] ? GENRES[st.g[0]].title : "";
+        var g = st.g.length && GENRES[st.g[0]] ? genreTitle(GENRES[st.g[0]]) : "";
         if (st.city && g) { return st.city + " · " + g; }
         return st.city || g;
     }
@@ -1018,11 +1204,11 @@
     }
 
     function emptyText() {
-        if (!STATIONS.length) { return "Каталог станций пуст"; }
-        if (norm(query)) { return "Ничего не найдено"; }
-        if (S.cat === "fav") { return "Нажмите на звезду слева от станции, и она появится здесь"; }
-        if (S.cat === "rec") { return "Здесь появятся станции, которые вы включали"; }
-        return "Здесь пока пусто";
+        if (!STATIONS.length) { return tr("emptyNoCat"); }
+        if (norm(query)) { return tr("emptySearch"); }
+        if (S.cat === "fav") { return tr("emptyFav"); }
+        if (S.cat === "rec") { return tr("emptyRec"); }
+        return tr("emptyOther");
     }
 
     function addRow(st) {
@@ -1049,7 +1235,7 @@
         for (; shown < end; shown++) { addRow(view[shown]); }
         if (shown < view.length) {
             ui.more = mk("Button", ui.list, "", "EfirMore");
-            text(mk("Label", ui.more, "", "EfirMoreLabel"), "ПОКАЗАТЬ ЕЩЁ (осталось " + (view.length - shown) + ")");
+            text(mk("Label", ui.more, "", "EfirMoreLabel"), tr("more", view.length - shown));
             on(ui.more, "onactivate", function () { addRows(PAGE * 2); markRows(); });
         }
     }
@@ -1062,7 +1248,7 @@
         shown = 0;
         marked = "";
         ui.more = null;
-        text(ui.head, (norm(query) ? "ПОИСК" : catTitle(S.cat).toUpperCase()) + ": " + view.length);
+        text(ui.head, (norm(query) ? tr("searchHead") : catTitle(S.cat).toUpperCase()) + ": " + view.length);
         if (!view.length) {
             text(mk("Label", ui.list, "", "EfirEmpty"), emptyText());
             return;
@@ -1105,25 +1291,24 @@
     // ------------------------------------------------------------------
     function statusText() {
         var st = BY_ID[S.last];
-        if (!st) { return "Выберите станцию из списка"; }
-        if (!S.on) { return st.ok ? "Остановлено" : "Станция недоступна: игра открывает только https-потоки"; }
-        if (!valid(eng.panel)) { return eng.fail ? "Звуковой движок не создан" : "Запуск..."; }
+        if (!st) { return tr("stPick"); }
+        if (!S.on) { return st.ok ? tr("stStopped") : tr("stNoHttps"); }
+        if (!valid(eng.panel)) { return eng.fail ? tr("stEngFail") : tr("stStarting"); }
         if (!eng.ready) {
-            if (eng.tries > 0) { return "Страница движка не загружается: нужен интернет и доступ к github.io"; }
-            return "Загрузка страницы движка, " + Math.round((Date.now() - eng.created) / 1000) + " с";
+            if (eng.tries > 0) { return tr("stLoadFail"); }
+            return tr("stLoading", Math.round((Date.now() - eng.created) / 1000));
         }
-        if (eng.gate === 1) { return ASK_STATUS; }
+        if (eng.gate === 1) { return tr("askStatus"); }
         if (eng.k !== desiredKey) {
-            return eng.resent > 0 ? "Движок не отвечает на команды, пробую ещё раз" : "Подключение...";
+            return eng.resent > 0 ? tr("stResend") : tr("stConnecting");
         }
-        if (eng.st === "playing") { return eng.title || "В эфире"; }
-        if (eng.st === "buffering") { return "Буферизация..."; }
+        if (eng.st === "playing") { return eng.title || tr("stOnAir"); }
+        if (eng.st === "buffering") { return tr("stBuffering"); }
         if (eng.st === "retry") {
             // Отказ в самом начале браузер не различает: станция недоступна или формат не тот.
-            return (eng.err === "format" ? "Поток не открылся: станция недоступна или формат не подходит" : "Станция не отвечает") +
-                ", повтор через " + Math.max(1, eng.w) + " с";
+            return tr(eng.err === "format" ? "stErrFormat" : "stErrDown") + tr("stRetryIn", Math.max(1, eng.w));
         }
-        return "Подключение...";
+        return tr("stConnecting");
     }
 
     function isLive() {
@@ -1140,28 +1325,28 @@
         var now = Date.now();
         var age = Math.round((now - eng.created) / 1000);
         var seen = seenText();
-        var s = "движок: ";
+        var s = tr("diagHead");
         if (!valid(eng.panel)) {
-            s += eng.fail ? "не создан" : "не запущен";
+            s += tr(eng.fail ? "diagNotCreated" : "diagNotStarted");
         } else if (!eng.ready) {
-            s += "страница грузится " + age + " с, " + (seen ? "заголовки: " + seen : "заголовков нет");
+            s += tr("diagLoading", age, seen ? tr("diagTitles") + seen : tr("diagNoTitles"));
         } else {
-            s += "страница " + (eng.pv || "?") + ", " + age + " с" +
-                "; команд " + eng.seq + ", принято " + eng.acked + (eng.via ? " (" + eng.via + ")" : "") +
-                "; звук: " + (eng.gate === 0 ? "разрешён" : (eng.gate === 1 ? "нужен клик" : "проверка")) +
-                ", кликов " + eng.clicks +
+            var audioGate = eng.gate === 0 ? tr("diagAudioAllow") : (eng.gate === 1 ? tr("diagAudioClick") : tr("diagAudioCheck"));
+            s += tr("diagPage", eng.pv || "?", age) +
+                tr("diagCmds", eng.seq, eng.acked, eng.via) +
+                tr("diagAudio", audioGate, eng.clicks) +
                 "; " + eng.st + (eng.err ? " [" + eng.err + "]" : "") +
-                "; форматы " + (eng.caps || "?") + (eng.http ? "" : ", без http") +
+                tr("diagFormats", eng.caps || "?", eng.http) +
                 "; " + (eng.note || "-") +
-                "; ответ " + Math.round((now - eng.lastMsg) / 1000) + " с назад";
-            if (seen && seen !== "efir×1") { s += "; заголовки: " + seen; }
+                tr("diagAgo", Math.round((now - eng.lastMsg) / 1000));
+            if (seen && seen !== "efir×1") { s += "; " + tr("diagTitles") + seen; }
         }
-        if (eng.loads > 1 || eng.boots > 1) { s += "; загрузок " + eng.loads + "/" + eng.boots; }
-        if (eng.fail) { s += "; сбой: " + eng.fail; }
-        if (eng.log.length) { s += "; раньше: " + eng.log.join(" | "); }
-        s += "; память: " + storeText();
-        if (eng.api && (!eng.ready || eng.gate === 1)) { s += "; панель: " + eng.api; }
-        return s + "; мод " + VERSION;
+        if (eng.loads > 1 || eng.boots > 1) { s += tr("diagLoads", eng.loads, eng.boots); }
+        if (eng.fail) { s += tr("diagFail") + eng.fail; }
+        if (eng.log.length) { s += tr("diagEarlier") + eng.log.join(" | "); }
+        s += tr("diagMemory") + storeText();
+        if (eng.api && (!eng.ready || eng.gate === 1)) { s += tr("diagPanel") + eng.api; }
+        return s + tr("diagMod") + VERSION;
     }
 
     function refreshNow() {
@@ -1171,7 +1356,7 @@
         if (valid(ui.esc)) {
             cls(ui.esc, "EfirOn", S.on && !!st);
             cls(ui.esc, "EfirLive", live);
-            text(ui.escStation, S.on && st ? (ask ? "нужен клик в окне радио" : st.name) : "");
+            text(ui.escStation, S.on && st ? (ask ? tr("escClick") : st.name) : "");
         }
         if (!valid(ui.root)) { return; }
         if (ask !== ui.ask) {
@@ -1181,7 +1366,7 @@
         }
         text(ui.nowName, st ? st.name : "DL Radio");
         text(ui.nowStatus, statusText());
-        text(ui.diag, DIAG_HINT + diagText());
+        text(ui.diag, tr("diagHint") + diagText());
         cls(ui.foot, "EfirOn", S.on && !!st);
         cls(ui.foot, "EfirLive", live);
         cls(ui.foot, "EfirHint", S.on && ask);
@@ -1191,18 +1376,28 @@
     function refreshVol() {
         if (!valid(ui.root)) { return; }
         try { ui.volFill.style.width = (S.muted ? 0 : S.vol) + "%"; } catch (e) {}
-        text(ui.volLabel, S.muted ? "ВЫКЛ" : S.vol + "%");
+        text(ui.volLabel, S.muted ? tr("muted") : S.vol + "%");
         cls(ui.vol, "EfirMuted", S.muted || S.vol === 0);
     }
 
     function refreshAuto() {
-        text(ui.autoLabel, "Включать при входе в игру: " + (S.auto ? "да" : "нет"));
+        text(ui.autoLabel, tr(S.auto ? "autoOn" : "autoOff"));
         cls(ui.auto, "EfirAutoOn", S.auto);
+    }
+
+    function refreshLang() {
+        if (!valid(ui.root)) { return; }
+        cls(ui.langRu, "EfirLangOn", S.lang === "ru");
+        cls(ui.langEn, "EfirLangOn", S.lang === "en");
+        text(ui.searchHint, tr("searchHint"));
+        text(ui.askLabel, tr("askLabel"));
+        text(ui.randomLabel, tr("random"));
     }
 
     function refreshAll() {
         if (!valid(ui.root)) { refreshNow(); return; }
-        text(ui.sub, "радио · " + stationsOf("all").length + " станций");
+        refreshLang();
+        text(ui.sub, tr("sub", stationsOf("all").length));
         renderCats();
         renderList();
         refreshVol();
@@ -1222,7 +1417,23 @@
 
     function textButton(parent, classes, label, fn) {
         var b = mk("Button", parent, "", classes);
-        text(mk("Label", b, "", "EfirBtnLabel"), label);
+        var l = mk("Label", b, "", "EfirBtnLabel");
+        text(l, label);
+        on(b, "onactivate", fn);
+        return { btn: b, label: l };
+    }
+
+    function langButton(parent, label, code) {
+        var b = mk("Button", parent, code === "ru" ? "EfirLangRu" : "EfirLangEn", "EfirLangBtn");
+        text(mk("Label", b, "", "EfirLangLabel"), label);
+        on(b, "onactivate", function () { setLang(code); });
+        return b;
+    }
+
+    function stepButton(parent, plus, fn) {
+        var b = mk("Button", parent, "", "EfirStep");
+        mk("Panel", b, "", "EfirStepH").hittest = false;
+        if (plus) { mk("Panel", b, "", "EfirStepV").hittest = false; }
         on(b, "onactivate", fn);
         return b;
     }
@@ -1264,17 +1475,21 @@
         text(mk("Label", head, "", "EfirTitle"), "DL Radio");
         var sub = mk("Label", head, "", "EfirSubtitle");
         mk("Panel", head, "", "EfirSpacer");
+        var langBox = mk("Panel", head, "EfirLang", "EfirLang");
+        var langRu = langButton(langBox, "RU", "ru");
+        var langEn = langButton(langBox, "EN", "en");
+        mk("Panel", head, "", "EfirSpacer");
         var searchBox = mk("Panel", head, "", "EfirSearchBox");
         mk("Panel", searchBox, "", "EfirSearchIcon");
         var search = null;
+        var hint = null;
         try {
             search = $.CreatePanel("TextEntry", searchBox, "EfirSearch");
             search.AddClass("EfirSearch");
             try { search.SetMaxChars(40); } catch (e4) {}
             on(search, "oncancel", close);
             on(search, "ontextentrychange", onSearch);
-            var hint = mk("Label", searchBox, "", "EfirSearchHint");
-            text(hint, "Поиск станции или города");
+            hint = mk("Label", searchBox, "", "EfirSearchHint");
             hint.hittest = false;
             iconButton(searchBox, "EfirSearchClear", "EfirSearchClearIcon", function () {
                 try { search.text = ""; } catch (e) {}
@@ -1302,7 +1517,7 @@
         // игра не даёт включить звук без клика, становится большой зелёной кнопкой. Полоса стоит
         // прямо над подвалом, чтобы не двигаться, когда строка диагностики меняет высоту.
         var diag = mk("Label", win, "", "EfirDiag");
-        text(mk("Label", win, "", "EfirAskLabel"), ASK_LABEL);
+        var askLabel = mk("Label", win, "", "EfirAskLabel");
         var screen = mk("Panel", win, "", "EfirScreen");
 
         // Подвал
@@ -1314,10 +1529,10 @@
         var nav = mk("Panel", foot, "", "EfirNav");
         iconButton(nav, "EfirNavBtn", "EfirPrevIcon", function () { step(-1); });
         iconButton(nav, "EfirNavBtn", "EfirNextIcon", function () { step(1); });
-        textButton(nav, "EfirRandom", "СЛУЧАЙНАЯ", random);
+        var randBtn = textButton(nav, "EfirRandom", tr("random"), random);
         var vol = mk("Panel", foot, "", "EfirVol");
         iconButton(vol, "EfirMute", "EfirMuteIcon", toggleMute);
-        textButton(vol, "EfirStep", "-", function () { setVol((S.muted ? 0 : S.vol) - 5); });
+        stepButton(vol, false, function () { setVol((S.muted ? 0 : S.vol) - 5); });
         var track = mk("Panel", vol, "", "EfirVolTrack");
         var volFill = mk("Panel", track, "", "EfirVolFill");
         var slices = mk("Panel", track, "", "EfirVolSlices");
@@ -1327,24 +1542,29 @@
                 on(s, "onactivate", function () { setVol((n + 1) * 5); });
             })(i);
         }
-        textButton(vol, "EfirStep", "+", function () { setVol((S.muted ? 0 : S.vol) + 5); });
+        stepButton(vol, true, function () { setVol((S.muted ? 0 : S.vol) + 5); });
         var volLabel = mk("Label", vol, "", "EfirVolLabel");
 
         ui.root = root;
         ui.win = win;
         ui.sub = sub;
+        ui.langRu = langRu;
+        ui.langEn = langEn;
         ui.searchBox = searchBox;
         ui.search = search;
+        ui.searchHint = hint;
         ui.cats = catsPanel;
         ui.auto = auto;
         ui.autoLabel = autoLabel;
         ui.diag = diag;
+        ui.askLabel = askLabel;
         ui.screen = screen;
         ui.head = listHead;
         ui.list = list;
         ui.foot = foot;
         ui.nowName = nowName;
         ui.nowStatus = nowStatus;
+        ui.randomLabel = randBtn.label;
         ui.vol = vol;
         ui.volFill = volFill;
         ui.volLabel = volLabel;
@@ -1541,6 +1761,7 @@
         toggleMute: toggleMute,
         toggleFav: toggleFav,
         setCat: setCat,
+        setLang: setLang,
         desired: desired,
         statusText: statusText
     };

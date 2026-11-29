@@ -30,9 +30,10 @@ function last(panel, page) {
   return a[a.length - 1];
 }
 
-function start() {
+function start(lang) {
   const built = buildFiles();
   const P = makePanorama();
+  if (lang !== undefined) P.$.Language = () => lang;
   const ctx = vm.createContext({ $: P.$, Date: P.Date });
   vm.runInContext(built.script, ctx, { filename: 'efir.js' });
   const api = ctx.__efir;
@@ -179,7 +180,7 @@ test('efir.js в мок-Panorama: кнопка, окно, движок, поис
   P.advance(0.6);
   assert.equal(eng.urls.length, 1);
   assert.ok(eng.urls[0].startsWith(`${SITE}engine.html?v=${built.version}#1.`), eng.urls[0].slice(0, 90));
-  assert.deepEqual(last(eng, 'engine'), { seq: 1, o: { k: '', u: [], v: 0.5, m: false, p: false } });
+  assert.deepEqual(last(eng, 'engine'), { seq: 1, o: { k: '', u: [], v: 0.5, m: false, p: false, lg: 'ru' } });
 
   // Чужой заголовок до ответа страницы виден в строке диагностики
   P.title(eng, 'about:blank');
@@ -504,7 +505,7 @@ test('VPK: маркер в начале, имена файлов, ссылки �
     assert.ok(!script.includes(Buffer.from(mark)), `в скрипте осталась неподставленная заглушка ${mark}`);
   }
   const styles = Buffer.from(files.find((f) => f.path === 'panorama/styles/efir.vcss_c').data);
-  for (const name of ['.EfirScreen', '.EfirEngine', '.EfirAskLabel', '.EfirWindow.EfirAsk']) {
+  for (const name of ['.EfirScreen', '.EfirEngine', '.EfirAskLabel', '.EfirWindow.EfirAsk', '.EfirLang', '.EfirStepH', '.EfirStepV']) {
     assert.ok(styles.includes(Buffer.from(name)), `в стилях нет ${name}`);
   }
 });
@@ -541,4 +542,74 @@ test('efir.js: Cyberpunk 2077 и GTA VI в категории Саундтрек
   const viewNames = api.view().map((s) => s.name);
   assert.ok(viewNames.some((n) => n.includes('[Cyberpunk 2077]')), 'Cyberpunk 2077 не попал в Саундтреки и игры');
   assert.ok(viewNames.some((n) => n.includes('[GTA VI]')), 'GTA VI не попал в Саундтреки и игры');
+});
+
+test('efir.js: переключение языка RU/EN, сохранение и кнопки -/+ громкости', () => {
+  const { built, P, api } = start();
+  P.advance(1.0);
+  const { root, diag } = openWindow(P);
+  const eng = engineOf(P);
+  P.advance(0.6);
+  const page = fakePage(P, 'b1');
+  page.say({ q: 'h' });
+
+  const btnRu = root.FindChildTraverse('EfirLangRu');
+  const btnEn = root.FindChildTraverse('EfirLangEn');
+  assert.ok(btnRu && btnEn, 'переключатель RU/EN не добавлен в шапку');
+  assert.equal(btnRu.BHasClass('EfirLangOn'), true);
+  assert.equal(btnEn.BHasClass('EfirLangOn'), false);
+
+  // Кнопки громкости -/+ через центрированные панели (без перекоса шрифтовых глифов)
+  const steps = root.byClass('EfirStep');
+  assert.equal(steps.length, 2);
+  assert.equal(steps[0].byClass('EfirStepH').length, 1);
+  assert.equal(steps[0].byClass('EfirStepV').length, 0);
+  assert.equal(steps[1].byClass('EfirStepH').length, 1);
+  assert.equal(steps[1].byClass('EfirStepV').length, 1);
+  steps[1].fire('onactivate');
+  assert.equal(api.state.vol, 55);
+  steps[0].fire('onactivate');
+  assert.equal(api.state.vol, 50);
+
+  // Переключаемся на английский
+  btnEn.fire('onactivate');
+  page.say();
+  assert.equal(api.state.lang, 'en');
+  assert.equal(btnEn.BHasClass('EfirLangOn'), true);
+  assert.equal(btnRu.BHasClass('EfirLangOn'), false);
+  assert.match(root.byClass('EfirSubtitle')[0].text, /^radio · \d+ stations$/);
+  assert.equal(root.byClass('EfirAutoLabel')[0].text, 'Auto-play on launch: off');
+  assert.equal(root.byClass('EfirRandom')[0].byClass('EfirBtnLabel')[0].text, 'RANDOM');
+  assert.ok(api.cats().some((c) => c.title === 'Soundtracks & Games'), 'жанр не перевёлся на EN');
+  assert.ok(diag.text.includes('engine: '), diag.text);
+  assert.ok(diag.text.endsWith(`mod ${built.version}`), diag.text);
+
+  root.byClass('EfirMute')[0].fire('onactivate');
+  assert.equal(root.byClass('EfirVolLabel')[0].text, 'MUTED');
+
+  const search = root.FindChildTraverse('EfirSearch');
+  search.text = 'cyberpunk';
+  P.advance(0.3);
+  assert.match(root.byClass('EfirListHead')[0].text, /^SEARCH: \d+$/);
+  assert.equal(last(eng, 'engine').o.lg, 'en');
+
+  // Сохраняется в EfirStore
+  P.advance(2.5);
+  const store = P.hud.FindChildTraverse('EfirStore');
+  P.title(store, 'EFIRS' + JSON.stringify({ t: 'data', a: 0, v: '' }));
+  const saved = sent(store, 'store').find((m) => m.o.t === 'set');
+  assert.ok(saved && saved.o.d.lang === 'en', 'lang не сохранился в store');
+
+  // Возврат на русский
+  btnRu.fire('onactivate');
+  assert.equal(api.state.lang, 'ru');
+  assert.ok(api.cats().some((c) => c.title === 'Саундтреки и игры'));
+  assert.equal(root.byClass('EfirVolLabel')[0].text, 'ВЫКЛ');
+  assert.match(root.byClass('EfirListHead')[0].text, /^ПОИСК: \d+$/);
+
+  // Автовыбор английского языка при нерусской локали игры
+  const enBoot = start('english');
+  enBoot.P.advance(1.0);
+  assert.equal(enBoot.api.state.lang, 'en');
+  assert.ok(enBoot.api.cats().some((c) => c.title === 'All stations'));
 });

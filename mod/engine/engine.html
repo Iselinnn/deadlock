@@ -38,6 +38,21 @@ body.ask #b { display: block; }
   var PAGE = '__EFIR_PAGE__';
   var a = document.getElementById('a');
   var d = document.getElementById('d');
+  var hEl = document.getElementById('h');
+  var bEl = document.getElementById('b');
+  var lang = 'ru';
+  var ENG_UI = {
+    ru: {
+      h: 'Нет звука? Кликните по этой полосе: страница попробует включить станцию ещё раз.',
+      b: '\u25B6\u00A0 ВКЛЮЧИТЬ ЗВУК: нажмите сюда',
+      cmd: 'команда ', nohttp: ' без http', cl: ' клик', pa: ' пауз', bg: ' фон', er: ' код'
+    },
+    en: {
+      h: 'No sound? Click this bar: the page will try starting the station again.',
+      b: '\u25B6\u00A0 ENABLE AUDIO: click here',
+      cmd: 'cmd ', nohttp: ' no http', cl: ' click', pa: ' pause', bg: ' bg', er: ' err'
+    }
+  };
   var want = { k: '', u: [], v: 0.5, m: false, p: false };
   var st = 'idle';
   var idx = -1;
@@ -123,6 +138,7 @@ body.ask #b { display: block; }
   // Короткая справка для строки диагностики в окне мода.
   function note() {
     var s = '';
+    var u = ENG_UI[lang] || ENG_UI.ru;
     try {
       var cr = /Chrome\/(\d+)/.exec(String(navigator.userAgent));
       var act = navigator.userActivation;
@@ -130,20 +146,21 @@ body.ask #b { display: block; }
         ' act' + (act ? (act.hasBeenActive ? 1 : 0) : '?') +
         ' ' + String(document.visibilityState || '?').slice(0, 3) +
         ' net' + a.networkState + a.readyState;
-      if (clicks) { s += ' клик' + clicks; }
-      if (pauses) { s += ' пауз' + pauses; }
-      if (a._steam_background_paused) { s += ' фон'; }
+      if (clicks) { s += u.cl + clicks; }
+      if (pauses) { s += u.pa + pauses; }
+      if (a._steam_background_paused) { s += u.bg; }
       if (playErr) { s += ' ' + playErr; }
-      if (a.error) { s += ' код' + a.error.code; }
+      if (a.error) { s += u.er + a.error.code; }
     } catch (e) {}
     return s;
   }
 
   function show() {
+    var u = ENG_UI[lang] || ENG_UI.ru;
     try {
       document.body.className = gate === 1 ? 'ask' : '';
       d.textContent = 'efir ' + PAGE + ' | ' + st + (err ? ' [' + err + ']' : '') + ' | ' + (want.k || '-') +
-        (title ? ' | ' + title : '') + ' | команда ' + applied + via + ' | ' + caps() + (HTTP ? '' : ' без http') +
+        (title ? ' | ' + title : '') + ' | ' + u.cmd + applied + via + ' | ' + caps() + (HTTP ? '' : u.nohttp) +
         ' | ' + note();
     } catch (e) {}
   }
@@ -981,7 +998,18 @@ body.ask #b { display: block; }
     return new TextDecoder('utf-8').decode(bytes);
   }
 
+  function applyLang(l) {
+    if (l !== 'ru' && l !== 'en') { return; }
+    lang = l;
+    var u = ENG_UI[lang];
+    try {
+      if (hEl) { hEl.textContent = u.h; }
+      if (bEl) { bEl.textContent = u.b; }
+    } catch (e) {}
+  }
+
   function apply(o) {
+    if (o.lg) { applyLang(o.lg); }
     var k = String(o.k || '');
     var p = !!o.p;
     var restart = p && (k !== want.k || !want.p);

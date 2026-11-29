@@ -211,6 +211,13 @@ test('страница движка в Chromium: звук без клика, е�
   await sleep(900);
   const ht2 = await b.run("document.getElementById('a').currentTime");
   assert.ok(ht2 > ht1, `HLS звук не идёт: ${ht1} -> ${ht2}`);
+
+  // Переключение языка на странице движка обновляет подсказку без перезагрузки страницы
+  await b.goto(s.page + hash(10, { k: 'hls:1:1', u: s.hls, v: 0.5, m: false, p: true, lg: 'en' }));
+  const lgEn = await b.until('язык en на движке', (x) => x.a === 10);
+  assert.equal(lgEn.b, h1.b);
+  assert.ok((await b.run("document.getElementById('b').textContent")).includes('ENABLE AUDIO'));
+  assert.ok((await b.run("document.getElementById('h').textContent")).includes('No sound?'));
 });
 
 /** Собирает сообщения страницы памяти из заголовков так же, как это делает efir.js. */
