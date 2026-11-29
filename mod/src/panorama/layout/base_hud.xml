@@ -8,6 +8,13 @@
 	<scripts>
 		<include src="s2r://panorama/scripts/efir.vjs_c" />
 	</scripts>
+	<snippets>
+		<snippet name="EfirVolSnippet">
+			<Panel class="EfirVolSnippetHost">
+				<Slider id="EfirVolSlider" class="EfirVolSlider HorizontalSlider" direction="horizontal" min="0" max="100" value="50" />
+			</Panel>
+		</snippet>
+	</snippets>
 	<Panel class="WindowRoot" hittest="false" disallowedstyleflags="hover,descendantfocus">
 		<CitadelHud id="Hud" hittest="false" />
 	</Panel>

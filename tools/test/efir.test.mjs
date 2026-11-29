@@ -504,6 +504,9 @@ test('VPK: маркер в начале, имена файлов, ссылки �
   const layout = Buffer.from(files.find((f) => f.path === 'panorama/layout/base_hud.vxml_c').data);
   assert.ok(layout.includes(Buffer.from('panorama/styles/efir.vcss')), 'layout не ссылается на efir.vcss');
   assert.ok(layout.includes(Buffer.from('panorama/scripts/efir.vjs')), 'layout не ссылается на efir.vjs');
+  for (const tok of ['EfirVolSnippet', 'EfirVolSlider', 'HorizontalSlider', 'horizontal']) {
+    assert.ok(layout.includes(Buffer.from(tok)), `в base_hud.vxml_c нет ${tok}`);
+  }
   const script = Buffer.from(files.find((f) => f.path === 'panorama/scripts/efir.vjs_c').data);
   assert.ok(script.includes(Buffer.from('"use strict"')));
   assert.ok(script.includes(Buffer.from(`${SITE}`)), 'в скрипте нет адреса страницы движка');
@@ -511,7 +514,7 @@ test('VPK: маркер в начале, имена файлов, ссылки �
     assert.ok(!script.includes(Buffer.from(mark)), `в скрипте осталась неподставленная заглушка ${mark}`);
   }
   const styles = Buffer.from(files.find((f) => f.path === 'panorama/styles/efir.vcss_c').data);
-  for (const name of ['.EfirScreen', '.EfirEngine', '.EfirAskLabel', '.EfirWindow.EfirAsk', '.EfirLang', '.EfirHdrBtn', '.EfirStepH', '.EfirStepV', '.EfirVolHost', '.EfirVolSlider', '.EfirSubView', '.EfirBindRow', '.EfirBindPick', '.EfirEqDot', '.EfirEqSlider']) {
+  for (const name of ['.EfirScreen', '.EfirEngine', '.EfirAskLabel', '.EfirWindow.EfirAsk', '.EfirLang', '.EfirHdrBtn', '.EfirStepH', '.EfirStepV', '.EfirVolHost', '.EfirVolSnippetHost', '.EfirVolSlider', '.EfirSubView', '.EfirBindRow', '.EfirBindPick', '.EfirEqDot', '.EfirEqSlider']) {
     assert.ok(styles.includes(Buffer.from(name)), `в стилях нет ${name}`);
   }
 });

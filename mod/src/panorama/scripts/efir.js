@@ -1289,6 +1289,15 @@
         }
     }
 
+    function setSliderRatio(sl, ratio) {
+        if (!valid(sl) || sl === draggingSlider) { return; }
+        var lo = Number(sl.min);
+        var hi = Number(sl.max);
+        if (isNaN(lo)) { lo = 0; }
+        if (isNaN(hi) || hi === lo) { hi = lo + 1; }
+        setSlider(sl, lo + Math.max(0, Math.min(1, ratio)) * (hi - lo));
+    }
+
     function bindSlider(sl, fn) {
         if (!valid(sl)) { return; }
         function fire() {
@@ -1333,6 +1342,25 @@
             log("слайдер: " + e3);
         }
         return sl;
+    }
+
+    function makeVolSlider(parent, curVal, fn) {
+        var sl = null;
+        try {
+            var host = mk("Panel", parent, "EfirVolSnippetHost", "EfirVolSnippetHost");
+            var ok = typeof host.BLoadLayoutSnippet === "function" && host.BLoadLayoutSnippet("EfirVolSnippet");
+            if (ok) { sl = host.FindChildTraverse("EfirVolSlider"); }
+            if (valid(sl)) {
+                try { sl.min = 0; } catch (e1) {}
+                try { sl.max = 100; } catch (e2) {}
+                setSliderRatio(sl, curVal / 100);
+                bindSlider(sl, fn);
+                return sl;
+            }
+        } catch (e3) {
+            log("слайдер громкости: " + e3);
+        }
+        return makeSlider(parent, "EfirVolSlider", "EfirVolSlider HorizontalSlider", "horizontal", 0, 100, curVal, fn);
     }
 
     function isFocused(p) {
@@ -1823,7 +1851,7 @@
         if (!valid(ui.root)) { return; }
         var shownVol = S.muted ? 0 : S.vol;
         try { ui.volFill.style.width = shownVol + "%"; } catch (e) {}
-        setSlider(ui.volSlider, shownVol);
+        setSliderRatio(ui.volSlider, shownVol / 100);
         text(ui.volLabel, S.muted ? tr("muted") : S.vol + "%");
         cls(ui.vol, "EfirMuted", S.muted || S.vol === 0);
     }
@@ -2277,7 +2305,7 @@
         track.hittest = false;
         var volFill = mk("Panel", track, "", "EfirVolFill");
         volFill.hittest = false;
-        var volSlider = makeSlider(volHost, "EfirVolSlider", "EfirVolSlider", "horizontal", 0, 100, S.muted ? 0 : S.vol, function (r) {
+        var volSlider = makeVolSlider(volHost, S.muted ? 0 : S.vol, function (r) {
             setVol(Math.round(r * 100), true);
         });
         stepButton(vol, true, function () { setVol((S.muted ? 0 : S.vol) + 5); });

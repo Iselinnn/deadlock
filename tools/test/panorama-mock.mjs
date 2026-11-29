@@ -77,6 +77,18 @@ export class Panel {
   }
   SetFocus() { this.focused = true; }
   SetAttributeString(k, v) { this.attrs[k] = v; }
+  BLoadLayoutSnippet(name) {
+    if (name !== 'EfirVolSnippet') return false;
+    this.AddClass('EfirVolSnippetHost');
+    const sl = new Panel('Slider', this, 'EfirVolSlider');
+    sl.AddClass('EfirVolSlider');
+    sl.AddClass('HorizontalSlider');
+    sl.SetDirection(1);
+    sl.min = 0;
+    sl.max = 100;
+    sl.value = 50;
+    return true;
+  }
   ScrollToTop() {}
   SetMaxChars(n) { this.maxChars = n; }
   SetURL(u) { this.urls.push(u); }

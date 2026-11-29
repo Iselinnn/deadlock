@@ -957,7 +957,14 @@
 	background-color: #ee5945;
 }
 
-Slider.EfirVolSlider
+.EfirVolSnippetHost
+{
+	width: 100%;
+	height: 100%;
+	overflow: noclip;
+}
+
+.EfirVol Slider.EfirVolSlider
 {
 	width: 100%;
 	height: 100%;
@@ -1008,6 +1015,7 @@ Slider.EfirVolSlider
 	opacity-mask: none;
 	border: 2px solid #0e120d;
 	box-shadow: 0px 0px 6px #000000cc;
+	transition-property: none;
 	z-index: 4;
 }
 
