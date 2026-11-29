@@ -1320,7 +1320,11 @@
                     if (a[i]) { sl.AddClass(a[i]); }
                 }
             }
-            if (typeof sl.SetDirection === "function") { sl.SetDirection(dir); }
+            if (typeof sl.SetDirection === "function") {
+                // В C++ CSlider::SetDirection принимает int enum (0 = vertical, 1 = horizontal), а не строку.
+                sl.SetDirection(dir === "horizontal" ? 1 : 0);
+            }
+            if (dir === "horizontal") { sl.AddClass("Horizontal"); }
             try { sl.min = minVal; } catch (e1) {}
             try { sl.max = maxVal; } catch (e2) {}
             setSlider(sl, curVal);

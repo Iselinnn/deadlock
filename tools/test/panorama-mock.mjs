@@ -29,7 +29,12 @@ export class Panel {
   BAcceptsFocus() { return !!this.acceptsFocus; }
   SetAcceptsInput(v) { this.acceptsInput = !!v; }
   BAcceptsInput() { return !!this.acceptsInput; }
-  SetDirection(d) { this.direction = String(d || 'horizontal'); }
+  SetDirection(d) {
+    // В Deadlock CSlider::SetDirection принимает int (1 = horizontal, 0/NaN = vertical), а XML attribute — строку.
+    const n = (typeof d === 'number') ? (d | 0) : NaN;
+    if (n === 1) { this.direction = 'horizontal'; this.AddClass('Horizontal'); }
+    else { this.direction = 'vertical'; this.RemoveClass('Horizontal'); }
+  }
   SetValueNoEvents(v) { this.value = Number(v); }
   AddClass(c) { this.classes.add(c); }
   RemoveClass(c) { this.classes.delete(c); }
@@ -119,7 +124,7 @@ export function makePanorama() {
         if (props.class) for (const c of String(props.class).split(' ')) if (c) p.AddClass(c);
         if (props.acceptsfocus === 'true') p.SetAcceptsFocus(true);
         if (props.acceptsinput === 'true') p.SetAcceptsInput(true);
-        if (props.direction) p.SetDirection(props.direction);
+        if (props.direction === 'horizontal' || props.direction === 'vertical') p.SetDirection(props.direction === 'horizontal' ? 1 : 0);
         if (props.min !== undefined) p.min = Number(props.min);
         if (props.max !== undefined) p.max = Number(props.max);
         if (props.value !== undefined) p.value = Number(props.value);

@@ -161,6 +161,7 @@ test('efir.js в мок-Panorama: кнопка, окно, движок, поис
   const volSlider = root.FindChildTraverse('EfirVolSlider');
   assert.ok(volSlider, 'слайдер громкости не создан');
   assert.equal(volSlider.direction, 'horizontal');
+  assert.ok(volSlider.BHasClass('Horizontal'));
   assert.equal(volSlider.min, 0);
   assert.equal(volSlider.max, 100);
   assert.equal(volSlider.value, 50);
